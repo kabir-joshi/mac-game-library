@@ -174,7 +174,9 @@ def cmd_compat(gid, refresh=False):
     tested = (prof or {}).get('tested') or {}
     if tested.get('result') in ('works', 'broken'):
         out['tested'] = tested
-        if out['verdict'] != 'blocked':
+        if out['verdict'] == 'blocked' and tested['result'] == 'broken':
+            out['note'] = f"Tested {tested.get('date', 'on this Mac')}: doesn't start. " + ' '.join(tested.get('notes', []))
+        elif out['verdict'] != 'blocked':
             out['verdict'] = tested['result']
             out['note'] = (f"Tested {tested.get('date', 'on this Mac')}: "
                            + ('works. ' if tested['result'] == 'works' else "doesn't work. ")

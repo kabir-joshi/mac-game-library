@@ -188,6 +188,46 @@ def plan(appid, settings):
     return {'fpsCap': user, 'source': 'user', 'reason': ''}
 
 
+def battery_rate(history):
+    rates = []
+    for x in history:
+        b = x.get('battery') or {}
+        secs = x.get('seconds', 0)
+        if b.get('onBattery') and secs >= 600 and b.get('start') is not None and b.get('end') is not None \
+                and b['start'] > b['end'] and (x.get('applied') or {}).get('onBattery', True):
+            rates.append((b['start'] - b['end']) / (secs / 3600))
+    if not rates:
+        return None
+    rates.sort()
+    per_hour = rates[len(rates) // 2]
+    return {'percentPerHour': round(per_hour, 1), 'hoursFromFull': round(100 / per_hour, 1) if per_hour > 0 else None,
+            'sessions': len(rates)}
+
+
+def mean(vals):
+    vals = [v for v in vals if isinstance(v, (int, float))]
+    return round(sum(vals) / len(vals), 1) if vals else None
+
+
+def by_engine(history):
+    groups = {}
+    for x in history:
+        if not qualifies(x):
+            continue
+        eng = (x.get('applied') or {}).get('engine') or 'unknown'
+        groups.setdefault(eng, []).append(x)
+    out = []
+    for eng, xs in groups.items():
+        out.append({'engine': eng, 'sessions': len(xs), 'last': xs[0]['start'],
+                    'fps': mean([(x.get('fps') or {}).get('avg') for x in xs]),
+                    'p5': mean([(x.get('fps') or {}).get('p5') for x in xs]),
+                    'chipMax': mean([(x.get('chip') or {}).get('max') for x in xs]),
+                    'hotShare': round(sum(1 for x in xs if hot(x)) / len(xs), 2),
+                    'caps': sorted({(x.get('applied') or {}).get('fpsCap') or 0 for x in xs})})
+    out.sort(key=lambda e: e['last'], reverse=True)
+    return out
+
+
 def summary(appid):
     history = sessions(appid)
     ladder = steps(refresh_rate())
@@ -200,7 +240,9 @@ def summary(appid):
             'thermalGuard': bool(settings.get('thermalGuard', True)),
             'guard': {'fpsCap': g[0], 'reason': g[1]} if g else None,
             'autoTune': bool(settings.get('autoTune')), 'tune': tune,
-            'hotChipC': SMART['hotChipC'], 'minSessionMinutes': SMART['minSessionMinutes']}
+            'hotChipC': SMART['hotChipC'], 'minSessionMinutes': SMART['minSessionMinutes'],
+            'battery': battery_rate(history), 'engines': by_engine(history),
+            'batteryCap': int(settings.get('batteryCap') or 0)}
 
 
 def main(argv):

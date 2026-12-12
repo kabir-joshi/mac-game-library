@@ -267,6 +267,7 @@ struct GameSettingsSheet: View {
             } else {
                 Form {
                     CompatSection(gameID: game.id) { model.load() }
+                    RuntimeSection(gameID: game.id)
                     if let b = model.bottleneck {
                         Section("Performance") {
                             VStack(alignment: .leading, spacing: 4) {

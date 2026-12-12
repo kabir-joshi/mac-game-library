@@ -15,6 +15,7 @@
     "sessionHistory": true,
     "thermalGuard": true,
     "autoTune": false,
+    "batteryCap": 0,
     "saveBackups": 5
   },
   "costs": {
@@ -30,6 +31,7 @@
     "sessionHistory": "none",
     "thermalGuard": "none",
     "autoTune": "none",
+    "batteryCap": "both",
     "saveBackups": "none"
   }
 }

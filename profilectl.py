@@ -18,12 +18,32 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def on_battery():
+    forced = os.environ.get('GL_POWER')
+    if forced:
+        return forced == 'battery'
+    try:
+        out = subprocess.run(['/usr/bin/pmset', '-g', 'ps'], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "'Battery Power'" in out
+
+
+def engine_label():
+    try:
+        with open(os.path.join(CFG['wrapper'], 'Contents/SharedSupport/wine/version'), encoding='utf-8') as f:
+            return f.read().strip()
+    except (OSError, TypeError):
+        return ''
 
 
 def load_module(name):
@@ -83,6 +103,10 @@ GENERIC_SETTINGS = [
     {'key': 'autoTune', 'label': 'Auto-tune frame rate cap', 'type': 'bool', 'group': 'smart',
      'help': 'Your next few sessions each try a different cap; then the one that held steadiest without running hot '
              'is saved and this turns off. Play each at least 10 minutes. Needs Session history.'},
+    {'key': 'batteryCap', 'label': 'Frame rate cap on battery', 'type': 'choice', 'group': 'smart',
+     'options': [[0, 'Same as plugged in'], [30, '30 fps'], [60, '60 fps']],
+     'help': 'Used instead of the normal cap when the game starts on battery, if it is lower. '
+             'It is set at launch, so unplugging mid-game applies from the next launch.'},
     {'key': 'saveBackups', 'label': 'Back up saves before each launch', 'type': 'choice', 'group': 'smart',
      'options': [[0, 'Off'], [3, 'Keep 3'], [5, 'Keep 5'], [10, 'Keep 10']],
      'help': 'Copies the game\'s save folder before every launch. Unchanged files take no extra space.'},
@@ -650,13 +674,18 @@ def main(argv):
                 prof.setdefault('settings', {}).update(fpsCap=p['finishTune'], autoTune=False)
                 write_json(path, prof)
                 settings = {**settings, 'fpsCap': p['finishTune'], 'autoTune': False}
+            bcap = int(settings.get('batteryCap') or 0)
+            if bcap and on_battery() and (not p['fpsCap'] or bcap < p['fpsCap']):
+                p = {**p, 'fpsCap': bcap, 'source': 'battery',
+                     'reason': f'on battery: frame rate capped at {bcap} fps' + (f" ({p['reason']})" if p['reason'] else '')}
             if p['reason']:
                 print(f"# {p['reason']}")
             user_cap = int(settings.get('fpsCap') or 0)
             settings = {**settings, 'fpsCap': p['fpsCap']}
             applied = {'fpsCap': p['fpsCap'], 'userCap': user_cap, 'source': p['source'], 'reason': p['reason'],
                        'metalfx': bool(settings.get('metalfx')), 'dxr': bool(settings.get('dxr')),
-                       'graphicsLayer': layer_info(prof, settings)['current']['layer'], 'at': ts()}
+                       'graphicsLayer': layer_info(prof, settings)['current']['layer'], 'engine': engine_label(),
+                       'onBattery': on_battery(), 'at': ts()}
             os.makedirs(CFG['logs'], exist_ok=True)
             with open(os.path.join(CFG['logs'], f'.applied-{appid}.json'), 'w', encoding='utf-8') as f:
                 json.dump(applied, f)

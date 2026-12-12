@@ -85,6 +85,7 @@ final class SessionStore: ObservableObject {
     @Published var sessions: [PlaySession] = []
     @Published var guardText = ""
     @Published var tuneText = ""
+    @Published var batteryText = ""
     @Published var error: String?
     @Published var loading = false
     @Published var gameID = ""
@@ -117,6 +118,17 @@ final class SessionStore: ObservableObject {
                     self.tuneText = "Auto-tune picked \(Int(w)) fps."
                 } else {
                     self.tuneText = ""
+                }
+                let bcap = (j["batteryCap"] as? Int) ?? 0
+                let capText = bcap > 0 ? " On battery it starts capped at \(bcap) fps." : ""
+                if let b = j["battery"] as? [String: Any], let per = num(b["percentPerHour"]) {
+                    let full = num(b["hoursFromFull"]).map { h in
+                        let m = Int((h * 60).rounded())
+                        return ", about \(m / 60) h \(m % 60) min from full"
+                    } ?? ""
+                    self.batteryText = "On battery this game uses about \(Int(per.rounded()))% an hour\(full).\(capText)"
+                } else {
+                    self.batteryText = bcap > 0 ? "On battery it starts capped at \(bcap) fps." : ""
                 }
             }
         }
@@ -152,6 +164,7 @@ struct SessionsWindow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(store.guardText)
                 if !store.tuneText.isEmpty { Text(store.tuneText) }
+                if !store.batteryText.isEmpty { Text(store.batteryText) }
             }
             .font(.callout).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)

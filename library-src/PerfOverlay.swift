@@ -20,6 +20,8 @@ struct Stats: Equatable {
     var gpuMemMB: Int?
     var chip: Double?
     var battery: Double?
+    var batteryPct: Int?
+    var minutesLeft: Int?
     var ramUsedMB: Int?
     var ramTotalMB: Int?
     var thermal = ProcessInfo.ThermalState.nominal
@@ -140,6 +142,12 @@ struct OverlayView: View {
                 Text(thermal(s.thermal)).font(OSD.font)
                     .foregroundStyle(s.thermal == .nominal || s.thermal == .fair ? OSD.value : OSD.warn)
                     .frame(minWidth: 86 * OSD.s, alignment: .trailing)
+            }
+            if let pct = s.batteryPct {
+                row("On battery", OSD.other) {
+                    Reading(value: "\(pct)", unit: "%", color: pct <= 20 ? OSD.warn : OSD.value)
+                    Reading(value: s.minutesLeft.map { String(format: "%d:%02d", $0 / 60, $0 % 60) } ?? "–", unit: "left")
+                }
             }
             row(model.api, OSD.api) {
                 Reading(value: num(s.fps), unit: "FPS", color: .white)
@@ -592,6 +600,12 @@ final class PerfOverlay: NSObject, NSApplicationDelegate {
         if on || collect {
             let t = Sensors.temperatures()
             s.chip = t.chip; s.battery = t.battery
+            let b = Sensors.batteryLevel()
+            if b.onBattery {
+                s.batteryPct = b.percent
+                let left = IOPSGetTimeRemainingEstimate()
+                if left > 0 { s.minutesLeft = Int(left / 60) }
+            }
             let g = Sensors.gpu()
             s.gpu = g.util; s.gpuMemMB = g.memMB
             let m = Sensors.memory()

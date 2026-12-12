@@ -38,7 +38,7 @@ DEFAULTS = {
     'epicGames': 'Games',
     'dirs': {'logs': 'logs', 'backup': 'backup', 'perf': 'perf', 'snapshots': 'snapshots',
              'profiles': 'profiles', 'epic': 'epic', 'tools': 'tools', 'downloads': 'downloads',
-             'cache': 'cache', 'saves': 'saves'},
+             'cache': 'cache', 'saves': 'saves', 'engines': 'engines'},
     'defaultGame': '',
     'hiddenAppIDs': [],
     'library': {'name': 'Game Library', 'bundleID': 'local.gamelibrary', 'folder': '~/Applications'},
@@ -79,6 +79,20 @@ DEFAULTS = {
                      'Intermediate', 'ShaderCache', 'webcache', 'GPUCache', '*.log', '*.upipelinecache', '*.tmp'],
         'saveMaxMB': 4096,
     },
+    'engineTrial': {
+        'repo': 'Sikarugir-App/Engines',
+        'prefix': 'WS12WineSikarugir',
+        'minFreeGB': 3,
+        'minSessions': 2,
+    },
+    'runtimes': [
+        {'id': 'vcrun-x64', 'name': 'Visual C++ 2015-2022 (64-bit)', 'url': 'https://aka.ms/vs/17/release/vc_redist.x64.exe',
+         'args': ['/install', '/quiet', '/norestart'], 'repairArgs': ['/repair', '/quiet', '/norestart'], 'dir': 'system32', 'dlls': ['msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'],
+         'signer': 'Microsoft Corporation', 'hosts': ['aka.ms', 'download.visualstudio.microsoft.com', 'download.microsoft.com']},
+        {'id': 'vcrun-x86', 'name': 'Visual C++ 2015-2022 (32-bit)', 'url': 'https://aka.ms/vs/17/release/vc_redist.x86.exe',
+         'args': ['/install', '/quiet', '/norestart'], 'repairArgs': ['/repair', '/quiet', '/norestart'], 'dir': 'syswow64', 'dlls': ['msvcp140.dll', 'vcruntime140.dll'],
+         'signer': 'Microsoft Corporation', 'hosts': ['aka.ms', 'download.visualstudio.microsoft.com', 'download.microsoft.com']},
+    ],
     'legendary': {
         'version': '0.21.1',
         'url': 'https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_macOS_arm64',
@@ -280,6 +294,8 @@ def resolve():
         'compat': cfg['compat'],
         'steamStore': cfg['steamStore'],
         'smart': cfg['smart'],
+        'engineTrial': cfg['engineTrial'],
+        'runtimes': cfg['runtimes'],
         'problems': problems,
     }
 

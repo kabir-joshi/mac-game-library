@@ -57,5 +57,6 @@
       },
       "note": "exclusive Fullscreen loses mouse clicks under Wine on this Mac; Borderless fills the screen the same way"
     }
-  ]
+  ],
+  "shared": true
 }

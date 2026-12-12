@@ -978,6 +978,7 @@ struct GameLibraryApp: App {
                 }
                 WindowMenuItem(title: "Get Games…", id: "store", key: "g")
                 WindowMenuItem(title: "Controller Test…", id: "controller", key: nil)
+                WindowMenuItem(title: "Wine Engine…", id: "engine", key: nil)
                 Divider()
                 Toggle("Show in Menu Bar", isOn: prefs.menuBarBinding)
                 Button("Show Launcher Log") { NSWorkspace.shared.open(URL(fileURLWithPath: launcherLog)) }
@@ -999,6 +1000,8 @@ struct GameLibraryApp: App {
             .defaultSize(width: 700, height: 680)
         Window("Controller Test", id: "controller") { ControllerWindow() }
             .defaultSize(width: 560, height: 420)
+        Window("Wine Engine", id: "engine") { EngineWindow().environmentObject(lib) }
+            .defaultSize(width: 700, height: 540)
         Window("Credits & Support", id: "credits") { CreditsWindow() }
             .defaultSize(width: 560, height: 620)
         Window("Performance", id: "performance") {
@@ -1025,6 +1028,8 @@ struct GameLibraryApp: App {
                     "store": (AnyView(StoreWindow()), NSSize(width: 700, height: 680)),
                     "controller": (AnyView(ControllerWindow()), NSSize(width: 560, height: 420)),
                     "credits": (AnyView(CreditsWindow()), NSSize(width: 560, height: 620)),
+                    "engine": (AnyView(EngineWindow().environmentObject(lib)), NSSize(width: 700, height: 540)),
+                    "runtimes": (AnyView(Form { RuntimeSection(gameID: env["GL_GAME"] ?? "") }.formStyle(.grouped)), NSSize(width: 560, height: 420)),
                     "report": (AnyView(ReportSheet(gameID: lib.featured?.id, close: {}).background(Color(nsColor: .windowBackgroundColor))), NSSize(width: 460, height: 220)),
                     "update": (AnyView(UpdateSheet(model: { let m = UpdateModel(); m.latest = "1.2"; m.notes = "Sample notes"; m.engine = "WS12WineSikarugir11.0_1"; return m }(), close: {}).background(Color(nsColor: .windowBackgroundColor))), NSSize(width: 480, height: 300)),
                 ]

@@ -79,6 +79,9 @@ DEFAULTS = {
                      'Intermediate', 'ShaderCache', 'webcache', 'GPUCache', '*.log', '*.upipelinecache', '*.tmp'],
         'saveMaxMB': 4096,
     },
+    'battery': {
+        'capEnabled': False,
+    },
     'engineTrial': {
         'repo': 'Sikarugir-App/Engines',
         'prefix': 'WS12WineSikarugir',
@@ -294,6 +297,7 @@ def resolve():
         'compat': cfg['compat'],
         'steamStore': cfg['steamStore'],
         'smart': cfg['smart'],
+        'battery': cfg['battery'],
         'engineTrial': cfg['engineTrial'],
         'runtimes': cfg['runtimes'],
         'problems': problems,

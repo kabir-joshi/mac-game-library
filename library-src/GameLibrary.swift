@@ -433,6 +433,27 @@ final class Library: ObservableObject {
 
 final class Flag: ObservableObject { @Published var on = false }
 
+@MainActor
+final class BatteryCapPref: ObservableObject {
+    @Published private(set) var enabled = false
+    init() {
+        Task.detached {
+            let (j, _) = pyJSON("profilectl.py", ["battery-cap"])
+            await MainActor.run { self.enabled = j?["enabled"] as? Bool ?? false }
+        }
+    }
+    var binding: Binding<Bool> {
+        Binding(get: { self.enabled }, set: { v in
+            guard v != self.enabled else { return }
+            self.enabled = v
+            Task.detached {
+                let (j, _) = pyJSON("profilectl.py", ["battery-cap", v ? "on" : "off"])
+                await MainActor.run { self.enabled = j?["enabled"] as? Bool ?? false }
+            }
+        })
+    }
+}
+
 final class Prefs: ObservableObject {
     @Published private(set) var showMenuBar: Bool
     init() { showMenuBar = UserDefaults.standard.object(forKey: "showMenuBar") as? Bool ?? true }
@@ -924,6 +945,7 @@ struct GameLibraryApp: App {
     @StateObject private var lib = Library()
     @StateObject private var updates = UpdateModel()
     @StateObject private var prefs = Prefs()
+    @StateObject private var batteryCap = BatteryCapPref()
 
     init() {
         if CommandLine.arguments.contains("--list") {
@@ -979,6 +1001,7 @@ struct GameLibraryApp: App {
                 WindowMenuItem(title: "Controller Test…", id: "controller", key: nil)
                 WindowMenuItem(title: "Wine Engine…", id: "engine", key: nil)
                 Divider()
+                Toggle("Battery Frame Rate Cap", isOn: batteryCap.binding)
                 Toggle("Show in Menu Bar", isOn: prefs.menuBarBinding)
                 Button("Show Launcher Log") { NSWorkspace.shared.open(URL(fileURLWithPath: launcherLog)) }
             }

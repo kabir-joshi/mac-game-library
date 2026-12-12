@@ -119,7 +119,7 @@ final class SessionStore: ObservableObject {
                 } else {
                     self.tuneText = ""
                 }
-                let bcap = (j["batteryCap"] as? Int) ?? 0
+                let bcap = (j["batteryCapEnabled"] as? Bool ?? false) ? ((j["batteryCap"] as? Int) ?? 0) : 0
                 let capText = bcap > 0 ? " On battery it starts capped at \(bcap) fps." : ""
                 if let b = j["battery"] as? [String: Any], let per = num(b["percentPerHour"]) {
                     let full = num(b["hoursFromFull"]).map { h in

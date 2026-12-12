@@ -242,7 +242,8 @@ def summary(appid):
             'autoTune': bool(settings.get('autoTune')), 'tune': tune,
             'hotChipC': SMART['hotChipC'], 'minSessionMinutes': SMART['minSessionMinutes'],
             'battery': battery_rate(history), 'engines': by_engine(history),
-            'batteryCap': int(settings.get('batteryCap') or 0)}
+            'batteryCap': int(settings.get('batteryCap') or 0),
+            'batteryCapEnabled': bool((CFG.get('battery') or {}).get('capEnabled'))}
 
 
 def main(argv):

@@ -2,6 +2,7 @@
 USAGE = """\
 profilectl.py env APPID            D3DMetal env vars (NAME=value; empty value = unset)
 profilectl.py layer APPID          "MODE LAYER": wrapper renderer mode and the game's graphics layer
+profilectl.py battery-cap [on|off]  JSON: whether the battery frame rate cap is allowed (off by default)
 profilectl.py launch-exe APPID     the Shipping .exe to start directly when Skip the Unreal starter is on (exit 3 if not)
 profilectl.py reg APPID OUTFILE    write a REGEDIT4 file with the profile's Wine settings
 profilectl.py config APPID         apply in-game config edits (game must not be running)
@@ -116,8 +117,9 @@ GENERIC_SETTINGS = [
      'help': 'Your next few sessions each try a different cap; then the one that held steadiest without running hot '
              'is saved and this turns off. Play each at least 10 minutes. Needs Session history.'},
     {'key': 'batteryCap', 'label': 'Frame rate cap on battery', 'type': 'choice', 'group': 'smart',
-     'options': [[0, 'Same as plugged in'], [30, '30 fps'], [60, '60 fps']],
-     'help': 'Used instead of the normal cap when the game starts on battery, if it is lower. '
+     'options': [[0, 'Off'], [30, '30 fps'], [60, '60 fps']],
+     'help': 'Used instead of the normal cap when the game starts on battery, if it is lower. Only applies when '
+             'Battery Frame Rate Cap is turned on in the Library menu (off by default). '
              'It is set at launch, so unplugging mid-game applies from the next launch.'},
     {'key': 'saveBackups', 'label': 'Back up saves before each launch', 'type': 'choice', 'group': 'smart',
      'options': [[0, 'Off'], [3, 'Keep 3'], [5, 'Keep 5'], [10, 'Keep 10']],
@@ -660,10 +662,29 @@ def cmd_check():
     sys.exit(0 if ok else 1)
 
 
+def battery_cap_enabled():
+    return bool((CFG.get('battery') or {}).get('capEnabled'))
+
+
+def cmd_battery_cap(arg):
+    global CFG
+    if arg not in (None, 'on', 'off'):
+        die('battery-cap takes on or off')
+    if arg:
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            GAMECFG.cmd_set('battery.capEnabled', 'true' if arg == 'on' else 'false')
+        CFG = GAMECFG.resolve()
+    print(json.dumps({'enabled': battery_cap_enabled()}))
+
+
 def main(argv):
     if len(argv) < 2:
         die(USAGE)
     cmd = argv[1]
+    if cmd == 'battery-cap':
+        return cmd_battery_cap(argv[2] if len(argv) > 2 else None)
     if cmd == 'check':
         return cmd_check()
     if cmd == 'status':
@@ -686,7 +707,7 @@ def main(argv):
                 prof.setdefault('settings', {}).update(fpsCap=p['finishTune'], autoTune=False)
                 write_json(path, prof)
                 settings = {**settings, 'fpsCap': p['finishTune'], 'autoTune': False}
-            bcap = int(settings.get('batteryCap') or 0)
+            bcap = int(settings.get('batteryCap') or 0) if battery_cap_enabled() else 0
             if bcap and on_battery() and (not p['fpsCap'] or bcap < p['fpsCap']):
                 p = {**p, 'fpsCap': bcap, 'source': 'battery',
                      'reason': f'on battery: frame rate capped at {bcap} fps' + (f" ({p['reason']})" if p['reason'] else '')}

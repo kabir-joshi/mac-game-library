@@ -4,7 +4,7 @@ SRC="${0:A:h}"
 ROOT="${SRC:h}"
 OUT="$SRC/build/dmg"
 DEST_DIR=${1:-$SRC/build}
-VERSION=${GL_VERSION:-1.0}
+VERSION=${GL_VERSION:-$(<"$ROOT/VERSION")}
 read -r NAME BID <<<"$(/usr/bin/python3 -I -c "import sys; sys.path.insert(0, '$ROOT'); import gamecfg as g; print(g.DEFAULTS['library']['name'].replace(' ', '_'), g.DEFAULTS['library']['bundleID'])")"
 NAME=${NAME//_/ }
 
@@ -13,7 +13,7 @@ zsh "$SRC/export.sh" "$OUT/clean" >/dev/null
 
 TARGET=(-O -parse-as-library -swift-version 5 -target arm64-apple-macos14.0)
 swiftc $TARGET "$SRC/GameLibrary.swift" "$SRC/GameSettings.swift" "$SRC/PerformanceView.swift" "$SRC/SnapshotsView.swift" \
-  "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Config.swift" -o "$OUT/GameLibrary"
+  "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Extras.swift" "$SRC/Config.swift" -o "$OUT/GameLibrary"
 swiftc $TARGET "$SRC/PerfOverlay.swift" "$SRC/FocusHandoff.swift" "$SRC/Config.swift" -o "$OUT/PerfOverlay"
 swiftc -O "$SRC/make-icon.swift" -o "$OUT/make-icon"
 "$OUT/make-icon" "$OUT/icon1024.png"

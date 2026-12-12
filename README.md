@@ -11,6 +11,17 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 - **Epic Games** through [Legendary](https://github.com/legendary-gl/legendary) (downloaded when you first need it, checksum checked, run as a separate program). You sign in on Epic's own page and paste the code into the app; it is passed to Legendary and never stored by Game Library.
 - **Performance overlay**: fps, frame time, CPU and GPU use, chip and battery temperature and thermal state, drawn over the game window only. Turn it on, move it and resize it in each game's settings.
 - **Performance recording** (`perfrec.py`) and **snapshots** of your Wine prefix and game settings (`snapctl.py`) so you can roll back.
+- **Play sessions**: every time you play, a summary is saved (average fps, 5% low, chip peak, time spent hot, battery used). **Library → Play Sessions** charts them per game.
+- **Thermal guard**: if a session ran hot for a while, the next launch lowers the frame rate cap one step; once a session stays cool, it goes back to your cap. It only changes the cap and says so in the launcher log.
+- **Auto-tune** (off by default): tries each sensible cap over a few real sessions and keeps the highest one your Mac holds without running hot.
+- **Save backups**: before each launch, if your saves changed, they are copied (unchanged files are shared, so backups are small). Restore one from **Library → Save Backups**; the current saves are backed up first.
+- **Compatibility labels** from the public [AreWeAntiCheatYet](https://areweanticheatyet.com) list, shown in each game's settings and in **Get Games**, so you know before installing if anti-cheat will block a game.
+- **Get Games**: search Steam, or list games on your Steam account that aren't installed, and install them through Steam (Steam checks you own them).
+- **Shared profiles**: game settings and fixes in this repository's `profiles/` folder can be applied to your copy with **Use Shared Profile**.
+- **Controller test** (**Library → Controller Test**): shows whether macOS sees your controller and its live input.
+- **Menu bar menu** with your recent games and Quit Steam and Games. Hide it in **Library → Show in Menu Bar**.
+- **Updates**: checks this repository's releases once a day; the DMG app can download, verify and install the new version itself. It also tells you when Sikarugir publishes a newer Wine engine, but doesn't install it, because newer engines can break games.
+- **Report a Problem** (Help menu): makes a report with your settings and recent logs, with your name, Mac name, account names, IDs and sign-in tokens taken out, and opens a new GitHub issue for you to paste it into.
 - **Desktop launchers** for single games.
 
 ## Install (DMG)
@@ -44,12 +55,28 @@ python3 profilectl.py get APPID
 python3 profilectl.py set APPID overlay=true
 ```
 
+## Sharing a game profile
+
+If you got a game running well, open its settings, check it works, then copy `profiles/<APPID>.json` (Steam app ID, or `epic-<AppName>`) into a pull request. Leave out the `detected`, `bottleneck` and `savedGames` blocks and the `settings` you set for your own Mac; `library-src/export.sh` does this for you. Other people then get it with **Use Shared Profile**.
+
 ## Notes and limits
 
 - Games with kernel anti-cheat don't run under Wine; Game Library refuses to launch the ones it detects rather than trying to get around it.
 - Exclusive fullscreen in some Unreal Engine games loses mouse clicks under Wine; their profiles switch them to borderless at launch.
 - The overlay reads temperatures through a private macOS API (no password needed). Clock speeds, power and voltage need `sudo powermetrics`, so they aren't shown.
 - The DMG app is signed ad hoc, not notarized, hence the one-time Open Anyway. Built from source, it isn't blocked.
+
+## Credits
+
+Game Library is a launcher. Running Windows games on a Mac at all is the work of these projects; support them if you can.
+
+- [Wine](https://www.winehq.org): runs Windows programs on macOS. Everything here stands on it.
+- [CodeWeavers](https://www.codeweavers.com): pays for a large share of Wine's development, including much of the Mac work. If CrossOver suits you, buying it funds Wine.
+- [Sikarugir](https://github.com/Sikarugir-App): the free Wine wrapper and engine builds Game Library sets up.
+- [Apple D3DMetal](https://developer.apple.com/games/game-porting-toolkit/): Direct3D-to-Metal translation from the Game Porting Toolkit.
+- [Legendary](https://github.com/legendary-gl/legendary): open-source Epic Games client.
+- [AreWeAntiCheatYet](https://areweanticheatyet.com): the anti-cheat list behind the compatibility labels (MIT).
+- DXVK, DXMT and MoltenVK: the other graphics layers you can pick per game.
 
 ## License
 

@@ -1,6 +1,6 @@
 #!/bin/zsh
 HERE=${0:A:h}
-USAGE="usage: steam.sh [open] | play [APPID|epic-APP] [--record] | steam | epic | kill | check APPID | install FILE | others | env [APPID] | renderer | reset-env | debug"
+USAGE="usage: steam.sh [open] | play [APPID|epic-APP] [--record] | steam | get APPID | epic | kill | check APPID | install FILE | others | env [APPID] | renderer | reset-env | debug"
 if [[ $1 == (help|-h|--help) ]]; then print -r -- "$USAGE"; exit 0; fi
 if ! CFG_OUT=$(/usr/bin/python3 -I "$HERE/gamecfg.py" shell 2>&1); then
   print -r -- "steam.sh: $CFG_OUT" >&2; exit 2
@@ -35,6 +35,7 @@ load_env() {
   [[ -z $STEAMSH_ENV_OVERRIDE ]] && unset $BASE_VARS
   ENV_VARS=($BASE_VARS)
   for line in ${(f)out}; do
+    if [[ $line == '# '* ]]; then print "$(ts) smart: ${line#\# }"; continue; fi
     k=${line%%=*}; v=${line#*=}
     [[ $k =~ '^(D3DM_|MTL_|WINE|MVK_|DXVK_|ROSETTA_)[A-Z0-9_]*$' ]] || { print "$(ts) ignoring env $k"; continue; }
     ENV_VARS+=($k)
@@ -222,6 +223,7 @@ game_check() {
   return 0
 }
 
+save_backup() { print "$(ts) saves: $(/usr/bin/python3 -I "$HERE/savectl.py" backup $1 2>&1 | tail -c 300)"; }
 winpath() { local p=${1:A}; print -r -- "Z:${p//\//\\}"; }
 program_dirs() {
   local d c=$CFG_DRIVE_C
@@ -264,6 +266,7 @@ play_epic() {
   if path_running "$gfrag"; then
     print "$(ts) $APPID is already running; nothing to do"; return
   fi
+  save_backup $APPID
   profilectl config $APPID | sed "s/^/$(ts) config: /"
   load_env $APPID
   load_layer $APPID
@@ -419,6 +422,19 @@ case "$1" in
     old=(); [[ -f $ENVFILE ]] && old=(${${(f)"$(<$ENVFILE)"}%%=*})
     for v in ${(u)BASE_VARS} $old; do launchctl unsetenv $v; done
     rm -f "$ENVFILE"; echo "profile env vars cleared"; exit 0 ;;
+  get)
+    [[ $2 == <-> ]] || { print "usage: steam.sh get APPID" >&2; exit 2; }
+    take_lock steam; trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+    {
+      print "$(ts) install $2 requested from the library (ours=$(steam_is_ours && echo yes || echo no))"
+      if ! steam_is_ours; then
+        load_env default
+        load_layer default
+        ensure_steam || exit 0
+      fi
+      wrapper_wine "$STEAM_EXE" steam://install/$2
+      print "$(ts) asked Steam to install $2; Steam shows the install dialog"
+    } >>"$LOG" 2>&1 ;;
   steam)
     take_lock steam; trap 'rmdir "$LOCK" 2>/dev/null' EXIT
     {
@@ -455,6 +471,7 @@ case "$1" in
       if [[ -n "$DIR" ]] && game_running "$DIR"; then
         print "$(ts) game already running; not touching its config files"
       else
+        save_backup $APPID
         profilectl config $APPID | sed "s/^/$(ts) config: /"
       fi
       load_env $APPID

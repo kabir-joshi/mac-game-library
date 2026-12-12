@@ -255,6 +255,7 @@ final class Library: ObservableObject {
     @Published var focusResult: [String: Bool] = [:]
     @Published var keyboardHint = false
     @Published var showEpic = false
+    @Published var showReport = false
     private var refreshing = false
     private var autoProfiled: Set<String> = []
     @Published var verdicts: [String: GameVerdict] = [:]
@@ -432,6 +433,18 @@ final class Library: ObservableObject {
 
 final class Flag: ObservableObject { @Published var on = false }
 
+final class Prefs: ObservableObject {
+    @Published private(set) var showMenuBar: Bool
+    init() { showMenuBar = UserDefaults.standard.object(forKey: "showMenuBar") as? Bool ?? true }
+    var menuBarBinding: Binding<Bool> {
+        Binding(get: { self.showMenuBar }, set: { v in
+            guard v != self.showMenuBar else { return }
+            UserDefaults.standard.set(v, forKey: "showMenuBar")
+            self.showMenuBar = v
+        })
+    }
+}
+
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -566,6 +579,8 @@ struct HeroView: View {
                         Button("Play and Record Performance") { lib.play(game, record: true) }
                             .disabled(!lib.canPlay(game))
                         Button("Performance History…") { lib.selectedID = game.id; openWindow(id: "performance") }
+                        Button("Play Sessions…") { lib.selectedID = game.id; openWindow(id: "sessions") }
+                        Button("Save Backups…") { lib.selectedID = game.id; openWindow(id: "saves") }
                         Button("Snapshots…") { openWindow(id: "snapshots") }
                         Divider()
                         Button("Show Game Files in Finder") {
@@ -761,6 +776,7 @@ struct GameCard: View {
 
 struct StatusBar: View {
     @EnvironmentObject var lib: Library
+    @EnvironmentObject var updates: UpdateModel
     @StateObject private var confirmQuit = Flag()
 
     var body: some View {
@@ -790,6 +806,11 @@ struct StatusBar: View {
                 .help(cfg.problems.joined(separator: "\n") + "\n\nClick to show \(tildePath(cfg.configPath)) in Finder.")
             }
             Spacer(minLength: 8)
+            if let v = updates.latest {
+                Button("Update to \(v)…") { updates.showSheet = true }
+                    .buttonStyle(FooterButtonStyle())
+                    .help("A newer version of \(cfg.libraryName) is out")
+            }
             Button("Epic Games…") { lib.showEpic = true }
                 .buttonStyle(FooterButtonStyle())
                 .help("Sign in to Epic, and install or update your Epic Games Store games")
@@ -819,6 +840,7 @@ struct StatusBar: View {
 
 struct ContentView: View {
     @EnvironmentObject var lib: Library
+    @EnvironmentObject var updates: UpdateModel
     @StateObject private var scroll = ScrollState()
     @StateObject private var epic = EpicStore()
     let tick = Timer.publish(every: 2.5, on: .main, in: .common).autoconnect()
@@ -868,8 +890,10 @@ struct ContentView: View {
         .background(Theme.bg.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .frame(minWidth: 760, minHeight: 600)
-        .onAppear { lib.refresh() }
+        .onAppear { lib.refresh(); if !cfg.wrapper.isEmpty { updates.checkIfDue() } }
         .onReceive(tick) { _ in lib.refresh() }
+        .sheet(isPresented: $updates.showSheet) { UpdateSheet(model: updates) { updates.showSheet = false } }
+        .sheet(isPresented: $lib.showReport) { ReportSheet(gameID: lib.featured?.id) { lib.showReport = false } }
         .sheet(item: $lib.settingsGame) { g in
             GameSettingsSheet(game: g, isRunning: lib.running.contains(g.id), steamRunning: lib.steamRunning) {
                 lib.settingsGame = nil
@@ -899,6 +923,8 @@ struct ContentView: View {
 @main
 struct GameLibraryApp: App {
     @StateObject private var lib = Library()
+    @StateObject private var updates = UpdateModel()
+    @StateObject private var prefs = Prefs()
 
     init() {
         if CommandLine.arguments.contains("--list") {
@@ -922,7 +948,7 @@ struct GameLibraryApp: App {
 
     var body: some Scene {
         WindowGroup("Game Library") {
-            ContentView().environmentObject(lib)
+            ContentView().environmentObject(lib).environmentObject(updates)
                 .onAppear(perform: snapshotIfRequested)
         }
         .windowStyle(.hiddenTitleBar)
@@ -940,6 +966,8 @@ struct GameLibraryApp: App {
                     .keyboardShortcut(",", modifiers: .command)
                     .disabled(lib.featured == nil)
                 PerformanceMenuItem()
+                WindowMenuItem(title: "Play Sessions…", id: "sessions", key: "j")
+                WindowMenuItem(title: "Save Backups…", id: "saves", key: nil)
                 SnapshotsMenuItem()
                 Button("Refresh") { lib.refresh() }.keyboardShortcut("r", modifiers: .command)
                 Divider()
@@ -948,9 +976,31 @@ struct GameLibraryApp: App {
                 if lib.epicInstalled {
                     Button("Open Epic Games Launcher") { lib.openEpic() }
                 }
+                WindowMenuItem(title: "Get Games…", id: "store", key: "g")
+                WindowMenuItem(title: "Controller Test…", id: "controller", key: nil)
+                Divider()
+                Toggle("Show in Menu Bar", isOn: prefs.menuBarBinding)
                 Button("Show Launcher Log") { NSWorkspace.shared.open(URL(fileURLWithPath: launcherLog)) }
             }
+            CommandGroup(replacing: .help) {
+                WindowMenuItem(title: "Credits & Support", id: "credits", key: nil)
+                Button("Report a Problem…") { lib.showReport = true }
+                Button("Check for Updates…") { updates.check(manual: true) }
+            }
         }
+        MenuBarExtra(cfg.libraryName, systemImage: "gamecontroller", isInserted: prefs.menuBarBinding) {
+            MenuBarContent().environmentObject(lib)
+        }
+        Window("Play Sessions", id: "sessions") { SessionsWindow().environmentObject(lib) }
+            .defaultSize(width: 900, height: 640)
+        Window("Save Backups", id: "saves") { SavesWindow().environmentObject(lib) }
+            .defaultSize(width: 760, height: 520)
+        Window("Get Games", id: "store") { StoreWindow() }
+            .defaultSize(width: 700, height: 680)
+        Window("Controller Test", id: "controller") { ControllerWindow() }
+            .defaultSize(width: 560, height: 420)
+        Window("Credits & Support", id: "credits") { CreditsWindow() }
+            .defaultSize(width: 560, height: 620)
         Window("Performance", id: "performance") {
             PerformanceWindow().environmentObject(lib)
         }
@@ -966,6 +1016,33 @@ struct GameLibraryApp: App {
         guard let out = env["GL_SNAPSHOT"] else { return }
         NSApp.windows.forEach { $0.alphaValue = 0 }
         if let id = env["GL_GAME"] { lib.selectedID = id }
+        if let name = env["GL_WINDOW"] {
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                let views: [String: (AnyView, NSSize)] = [
+                    "sessions": (AnyView(SessionsWindow().environmentObject(lib)), NSSize(width: 900, height: 640)),
+                    "saves": (AnyView(SavesWindow().environmentObject(lib)), NSSize(width: 760, height: 520)),
+                    "store": (AnyView(StoreWindow()), NSSize(width: 700, height: 680)),
+                    "controller": (AnyView(ControllerWindow()), NSSize(width: 560, height: 420)),
+                    "credits": (AnyView(CreditsWindow()), NSSize(width: 560, height: 620)),
+                    "report": (AnyView(ReportSheet(gameID: lib.featured?.id, close: {}).background(Color(nsColor: .windowBackgroundColor))), NSSize(width: 460, height: 220)),
+                    "update": (AnyView(UpdateSheet(model: { let m = UpdateModel(); m.latest = "1.2"; m.notes = "Sample notes"; m.engine = "WS12WineSikarugir11.0_1"; return m }(), close: {}).background(Color(nsColor: .windowBackgroundColor))), NSSize(width: 480, height: 300)),
+                ]
+                guard let (view, size) = views[name] else { exit(2) }
+                let w = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                w.alphaValue = 0
+                w.appearance = NSAppearance(named: .darkAqua)
+                w.contentView = NSHostingView(rootView: view.environment(\.colorScheme, .dark))
+                w.orderFront(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["GL_WAIT"] ?? "") ?? 6)) {
+                    guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(1) }
+                    (w.appearance ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance { v.cacheDisplay(in: v.bounds, to: rep) }
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                    exit(0)
+                }
+            }
+            return
+        }
         if env["GL_PERF"] != nil || env["GL_SNAPS"] != nil || env["GL_EPIC"] != nil {
             NSApp.appearance = NSAppearance(named: .darkAqua)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -1017,6 +1094,20 @@ struct GameLibraryApp: App {
             v.cacheDisplay(in: v.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
             exit(0)
+        }
+    }
+}
+
+struct WindowMenuItem: View {
+    let title: String
+    let id: String
+    let key: Character?
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        if let key {
+            Button(title) { openWindow(id: id) }.keyboardShortcut(KeyEquivalent(key), modifiers: .command)
+        } else {
+            Button(title) { openWindow(id: id) }
         }
     }
 }

@@ -11,7 +11,11 @@
     "overlayGraphs": false,
     "overlaySize": "medium",
     "overlayX": 0,
-    "overlayY": 0
+    "overlayY": 0,
+    "sessionHistory": true,
+    "thermalGuard": true,
+    "autoTune": false,
+    "saveBackups": 5
   },
   "costs": {
     "fpsCap": "both",
@@ -22,6 +26,10 @@
     "overlayGraphs": "none",
     "overlaySize": "none",
     "overlayX": "none",
-    "overlayY": "none"
+    "overlayY": "none",
+    "sessionHistory": "none",
+    "thermalGuard": "none",
+    "autoTune": "none",
+    "saveBackups": "none"
   }
 }

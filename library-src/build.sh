@@ -2,6 +2,7 @@
 set -e
 SRC="${0:A:h}"
 TOOLS="${SRC:h}"
+VERSION=$(<"$TOOLS/VERSION")
 OUT="$SRC/build"
 usage() { print "usage: build.sh [--launcher ID [NAME] [ICON.icns]]" >&2; exit 2; }
 
@@ -38,14 +39,16 @@ write_plist() {
 <dict>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>0</string>
+  <key>CFBundleVersion</key><string>0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>
 PLIST
+  plutil -replace CFBundleShortVersionString -string "$VERSION" "$f"
+  plutil -replace CFBundleVersion -string "$VERSION" "$f"
   while (( $# >= 2 )); do plutil -replace "$1" -string "$2" "$f"; shift 2; done
   plutil -lint -s "$f"
 }
@@ -54,7 +57,7 @@ if (( ! $#ONE )); then
   APP="$CFG_LIBRARY_FOLDER/$CFG_LIBRARY_NAME.app"
   swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos14.0 \
     "$SRC/GameLibrary.swift" "$SRC/GameSettings.swift" "$SRC/PerformanceView.swift" "$SRC/SnapshotsView.swift" \
-    "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Config.swift" -o "$OUT/GameLibrary"
+    "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Extras.swift" "$SRC/Config.swift" -o "$OUT/GameLibrary"
   DEST=$APP
   APP="$OUT/app/$CFG_LIBRARY_NAME.app"
   rm -rf "$APP"

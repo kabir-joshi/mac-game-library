@@ -37,7 +37,8 @@ DEFAULTS = {
     'windowsUser': '',
     'epicGames': 'Games',
     'dirs': {'logs': 'logs', 'backup': 'backup', 'perf': 'perf', 'snapshots': 'snapshots',
-             'profiles': 'profiles', 'epic': 'epic', 'tools': 'tools', 'downloads': 'downloads'},
+             'profiles': 'profiles', 'epic': 'epic', 'tools': 'tools', 'downloads': 'downloads',
+             'cache': 'cache', 'saves': 'saves'},
     'defaultGame': '',
     'hiddenAppIDs': [],
     'library': {'name': 'Game Library', 'bundleID': 'local.gamelibrary', 'folder': '~/Applications'},
@@ -50,6 +51,33 @@ DEFAULTS = {
         'engineURL': 'https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_6.tar.xz',
         'engineSHA256': '9da7ee0cbf386522f3a9906943726d9c3c125dbbd9ab120e3cde80e88d6091b2',
         'steamSetupURL': 'https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe',
+    },
+    'project': {
+        'repo': 'kabir-joshi/mac-game-library',
+        'branch': 'main',
+        'dmgPrefix': 'Game-Library-',
+    },
+    'compat': {
+        'antiCheatURL': 'https://raw.githubusercontent.com/AreWeAntiCheatYet/AreWeAntiCheatYet/HEAD/games.json',
+        'antiCheatInfo': 'https://areweanticheatyet.com',
+        'harmlessAntiCheats': ['VAC'],
+        'cacheHours': 24,
+    },
+    'steamStore': {
+        'searchURL': 'https://store.steampowered.com/api/storesearch/',
+        'detailsURL': 'https://store.steampowered.com/api/appdetails',
+        'country': 'US',
+    },
+    'smart': {
+        'hotChipC': 95,
+        'hotMinutes': 5,
+        'coolMarginC': 8,
+        'minSessionMinutes': 10,
+        'capSteps': [30, 60, 90, 120],
+        'tuneHoldShare': 0.9,
+        'saveSkip': ['Logs', 'Log', 'Cache', 'Caches', 'Temp', 'CrashReport', 'CrashReports', 'Crashes',
+                     'Intermediate', 'ShaderCache', 'webcache', 'GPUCache', '*.log', '*.upipelinecache', '*.tmp'],
+        'saveMaxMB': 4096,
     },
     'legendary': {
         'version': '0.21.1',
@@ -248,6 +276,10 @@ def resolve():
         'bundled': BUNDLED,
         'wine': cfg['wine'],
         'legendary': cfg['legendary'],
+        'project': cfg['project'],
+        'compat': cfg['compat'],
+        'steamStore': cfg['steamStore'],
+        'smart': cfg['smart'],
         'problems': problems,
     }
 
@@ -389,7 +421,7 @@ def main(argv):
                     for p in v:
                         print(f'PROBLEM       {p}')
                 elif isinstance(v, dict):
-                    print(f'{k:<13} ' + ', '.join(f'{kk}={tilde(vv)}' for kk, vv in v.items()))
+                    print(f'{k:<13} ' + ', '.join(f'{kk}={tilde(vv) if isinstance(vv, str) else vv}' for kk, vv in v.items()))
                 else:
                     print(f'{k:<13} {tilde(v) if isinstance(v, str) else v}')
             s = screen()

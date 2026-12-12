@@ -9,7 +9,7 @@ if [[ -e $DEST && -n "$(ls -A "$DEST" | grep -v '^\.git$')" ]]; then
   print -r -- "export.sh: $DEST is not empty; give an empty or new folder" >&2; exit 2
 fi
 mkdir -p "$DEST/library-src" "$DEST/profiles"
-cp "$ROOT"/{gamecfg,gamescan,profilectl,epicctl,perfrec,snapctl,wrapperctl}.py "$ROOT"/{steam,setup}.sh "$DEST/"
+cp "$ROOT"/{gamecfg,gamescan,profilectl,epicctl,perfrec,snapctl,wrapperctl,sessionctl,savectl,libraryctl,reportctl,updatectl}.py "$ROOT"/{steam,setup}.sh "$ROOT/VERSION" "$DEST/"
 cp "$HERE"/*.swift "$HERE"/build.sh "$HERE"/export.sh "$HERE"/make-dmg.sh "$DEST/library-src/"
 mkdir -p "$DEST/library-src/release"
 cp "$HERE"/release/* "$DEST/library-src/release/"

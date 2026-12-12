@@ -75,6 +75,17 @@ GENERIC_SETTINGS = [
     {'key': 'overlayY', 'label': 'Overlay down', 'type': 'percent', 'group': 'overlayPosition', 'min': 0, 'max': 100},
     {'key': 'overlayGraphs', 'label': 'Overlay graphs', 'type': 'bool', 'group': 'overlay',
      'help': 'Adds framerate and frametime graphs under the numbers (one point per second).'},
+    {'key': 'sessionHistory', 'label': 'Session history', 'type': 'bool', 'group': 'smart',
+     'help': 'Records fps, temperatures and battery use for every play session (Performance History shows them).'},
+    {'key': 'thermalGuard', 'label': 'Thermal guard', 'type': 'bool', 'group': 'smart',
+     'help': 'If a session runs hot, the next launch lowers the frame rate cap a step; it goes back up once the Mac stays cool. '
+             'Needs Session history.'},
+    {'key': 'autoTune', 'label': 'Auto-tune frame rate cap', 'type': 'bool', 'group': 'smart',
+     'help': 'Your next few sessions each try a different cap; then the one that held steadiest without running hot '
+             'is saved and this turns off. Play each at least 10 minutes. Needs Session history.'},
+    {'key': 'saveBackups', 'label': 'Back up saves before each launch', 'type': 'choice', 'group': 'smart',
+     'options': [[0, 'Off'], [3, 'Keep 3'], [5, 'Keep 5'], [10, 'Keep 10']],
+     'help': 'Copies the game\'s save folder before every launch. Unchanged files take no extra space.'},
     {'key': 'metal4', 'label': 'Metal version', 'type': 'choice', 'group': 'renderer',
      'options': [['default', 'Automatic'], ['on', 'Metal 4'], ['off', 'Metal 3']],
      'help': 'Automatic lets D3DMetal choose. Change only if a game misbehaves.'},
@@ -627,7 +638,28 @@ def main(argv):
     if not (appid == 'default' or GAME_ID.fullmatch(appid)):
         die('APPID must be a Steam appid or epic-<AppName>')
     if cmd == 'env':
-        prof, _, settings, _, _ = load(appid)
+        prof, path, settings, _, schema = load(appid)
+        if appid != 'default':
+            try:
+                p = load_module('sessionctl').plan(appid, settings)
+            except Exception as e:
+                p = {'fpsCap': int(settings.get('fpsCap') or 0), 'source': 'user',
+                     'reason': f'smart features skipped ({type(e).__name__}: {e})'}
+            if p.get('finishTune'):
+                prof.setdefault('appid', appid)
+                prof.setdefault('settings', {}).update(fpsCap=p['finishTune'], autoTune=False)
+                write_json(path, prof)
+                settings = {**settings, 'fpsCap': p['finishTune'], 'autoTune': False}
+            if p['reason']:
+                print(f"# {p['reason']}")
+            user_cap = int(settings.get('fpsCap') or 0)
+            settings = {**settings, 'fpsCap': p['fpsCap']}
+            applied = {'fpsCap': p['fpsCap'], 'userCap': user_cap, 'source': p['source'], 'reason': p['reason'],
+                       'metalfx': bool(settings.get('metalfx')), 'dxr': bool(settings.get('dxr')),
+                       'graphicsLayer': layer_info(prof, settings)['current']['layer'], 'at': ts()}
+            os.makedirs(CFG['logs'], exist_ok=True)
+            with open(os.path.join(CFG['logs'], f'.applied-{appid}.json'), 'w', encoding='utf-8') as f:
+                json.dump(applied, f)
         for k, v in env_for(prof, settings).items():
             print(f'{k}={v}')
     elif cmd == 'layer':

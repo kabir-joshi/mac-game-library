@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import IOKit
+import IOKit.ps
 
 @_silgen_name("IOHIDEventSystemClientCreate") func IOHIDEventSystemClientCreate(_ a: CFAllocator?) -> Unmanaged<AnyObject>?
 @_silgen_name("IOHIDEventSystemClientSetMatching") func IOHIDEventSystemClientSetMatching(_ c: AnyObject, _ m: CFDictionary) -> Int32
@@ -30,6 +31,7 @@ final class OverlayModel: ObservableObject {
     @Published var msHistory: [Double] = []
     @Published var graphs = true
     @Published var scale: CGFloat = 1 { didSet { OSD.s = scale } }
+    @Published var note = ""
     var chipName = "Apple"
     var api = "D3D"
     static let historyLength = 90
@@ -142,6 +144,9 @@ struct OverlayView: View {
             row(model.api, OSD.api) {
                 Reading(value: num(s.fps), unit: "FPS", color: .white)
                 Reading(value: s.frameMs.map { String(format: "%.1f", $0) } ?? "–", unit: "ms")
+            }
+            if !model.note.isEmpty {
+                Text(model.note).font(OSD.unitFont).foregroundStyle(OSD.warn).padding(.top, 2)
             }
             if model.graphs {
                 Graph(title: "Framerate", values: model.fpsHistory, current: s.fps.map { String(format: "%.0f FPS", $0) } ?? "")
@@ -324,6 +329,19 @@ enum Sensors {
         return (chip.max(), battery.max())
     }
 
+    static func batteryLevel() -> (percent: Int?, onBattery: Bool) {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return (nil, false) }
+        for ps in list {
+            guard let d = IOPSGetPowerSourceDescription(info, ps)?.takeUnretainedValue() as? [String: Any],
+                  d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
+            let cur = d[kIOPSCurrentCapacityKey] as? Int, mx = d[kIOPSMaxCapacityKey] as? Int
+            let pct = cur.flatMap { c in mx.map { c * 100 / max($0, 1) } }
+            return (pct, d[kIOPSPowerSourceStateKey] as? String == kIOPSBatteryPowerValue)
+        }
+        return (nil, false)
+    }
+
     static func gpu() -> (util: Int?, memMB: Int?) {
         var it: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &it) == KERN_SUCCESS else {
@@ -394,6 +412,89 @@ enum Sensors {
     }
 }
 
+final class SessionRecorder {
+    let start = Date()
+    var applied: [String: Any] = [:]
+    var seconds = 0.0
+    var frontSeconds = 0.0
+    var fps: [Double] = []
+    var frameMs: [Double] = []
+    var chip: [Double] = []
+    var cpu: [Double] = []
+    var gpu: [Double] = []
+    var hotSeconds = 0.0
+    var seriousSeconds = 0.0
+    var worst = ProcessInfo.ThermalState.nominal
+    var batteryStart: Int?
+    var onBattery = false
+    private var last = Date()
+
+    init(applied path: String) {
+        if let d = try? Data(contentsOf: URL(fileURLWithPath: path)),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { applied = j }
+        let b = Sensors.batteryLevel()
+        batteryStart = b.percent
+        onBattery = b.onBattery
+    }
+
+    func add(_ s: Stats, front: Bool, hotC: Double) {
+        let now = Date()
+        let dt = min(now.timeIntervalSince(last), 5)
+        last = now
+        seconds += dt
+        if front { frontSeconds += dt }
+        if let f = s.fps, f > 0 { fps.append(f) }
+        if let m = s.frameMs { frameMs.append(m) }
+        if let c = s.chip { chip.append(c); if c >= hotC { hotSeconds += dt } }
+        if let c = s.cpu { cpu.append(c) }
+        if let g = s.gpu { gpu.append(Double(g)) }
+        if s.thermal.rawValue >= ProcessInfo.ThermalState.serious.rawValue { seriousSeconds += dt }
+        if s.thermal.rawValue > worst.rawValue { worst = s.thermal }
+        if Sensors.batteryLevel().onBattery { onBattery = true }
+    }
+
+    static func percentile(_ v: [Double], _ p: Double) -> Double? {
+        guard !v.isEmpty else { return nil }
+        let s = v.sorted()
+        return s[min(s.count - 1, max(0, Int((Double(s.count - 1) * p).rounded())))]
+    }
+
+    static func avg(_ v: [Double]) -> Double? { v.isEmpty ? nil : v.reduce(0, +) / Double(v.count) }
+
+    static func round1(_ v: Double?) -> Any { v.map { ($0 * 10).rounded() / 10 } ?? NSNull() }
+
+    func save(appID: String, dir: String) {
+        guard seconds >= 60 else { return }
+        let names = ["nominal", "fair", "serious", "critical"]
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        iso.timeZone = .current
+        let end = Date()
+        let r1 = Self.round1
+        let doc: [String: Any] = [
+            "schema": 1, "appid": appID, "start": iso.string(from: start), "end": iso.string(from: end),
+            "seconds": Int(seconds), "frontSeconds": Int(frontSeconds),
+            "fps": ["samples": fps.count, "avg": r1(Self.avg(fps)), "p5": r1(Self.percentile(fps, 0.05)),
+                    "low1": r1(Self.percentile(fps, 0.01)), "max": r1(fps.max())],
+            "frameMs": ["avg": r1(Self.avg(frameMs))],
+            "chip": ["avg": r1(Self.avg(chip)), "max": r1(chip.max()), "hotSeconds": Int(hotSeconds)],
+            "cpu": ["avg": r1(Self.avg(cpu))], "gpu": ["avg": r1(Self.avg(gpu))],
+            "thermal": ["worst": names[min(worst.rawValue, 3)], "seriousSeconds": Int(seriousSeconds)],
+            "battery": ["start": batteryStart.map { $0 as Any } ?? NSNull(),
+                        "end": Sensors.batteryLevel().percent.map { $0 as Any } ?? NSNull(), "onBattery": onBattery],
+            "applied": applied,
+        ]
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd-HHmmss"
+        let folder = dir + "/" + appID
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        guard let data = try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys]) else { return }
+        let path = folder + "/" + f.string(from: start) + ".json"
+        try? data.write(to: URL(fileURLWithPath: path + ".tmp"))
+        try? FileManager.default.moveItem(atPath: path + ".tmp", toPath: path)
+    }
+}
+
 struct OverlaySettings: Equatable {
     var on = false
     var x = 0.0
@@ -401,6 +502,8 @@ struct OverlaySettings: Equatable {
     var scale: CGFloat = 1
     var graphs = true
     var api = "D3D"
+    var history = true
+    var guardOn = true
 
     static func read(appID: String, profiles: String) -> OverlaySettings {
         func load(_ name: String) -> [String: Any] {
@@ -418,6 +521,8 @@ struct OverlaySettings: Equatable {
         s.y = min(max((merged["overlayY"] as? NSNumber)?.doubleValue ?? 0, 0), 100) / 100
         s.scale = ["small": 0.8, "large": 1.25][merged["overlaySize"] as? String ?? ""] ?? 1
         s.graphs = merged["overlayGraphs"] as? Bool ?? true
+        s.history = merged["sessionHistory"] as? Bool ?? true
+        s.guardOn = merged["thermalGuard"] as? Bool ?? true
         if let dx = ((prof["detected"] as? [String: Any])?["directx"] as? [String: Any])?["primary"] as? String {
             s.api = dx.allSatisfy(\.isNumber) ? "D3D\(dx)" : dx
         }
@@ -443,6 +548,7 @@ final class PerfOverlay: NSObject, NSApplicationDelegate {
     let model = OverlayModel()
     let listener = FrameListener()
     let cpuMeter = CPUMeter()
+    lazy var recorder = SessionRecorder(applied: cfg.logs + "/.applied-\(appID).json")
     let queue = DispatchQueue(label: "overlay.sample", qos: .utility)
     var panel: OverlayPanel?
     var fragment = ""
@@ -478,12 +584,12 @@ final class PerfOverlay: NSObject, NSApplicationDelegate {
         return s.isEmpty ? "Apple" : s
     }
 
-    nonisolated private func sample(fragment frag: String, on: Bool, demo: Bool, listener: FrameListener,
+    nonisolated private func sample(fragment frag: String, on: Bool, collect: Bool, demo: Bool, listener: FrameListener,
                                     cpuMeter: CPUMeter) -> (Set<Int32>, CGRect?, Stats) {
         let game = demo ? (pids: Set<Int32>(), cpu: 0.0) : Sensors.gameProcesses(fragment: frag)
         var s = Stats()
         var window: CGRect?
-        if on {
+        if on || collect {
             let t = Sensors.temperatures()
             s.chip = t.chip; s.battery = t.battery
             let g = Sensors.gpu()
@@ -494,7 +600,7 @@ final class PerfOverlay: NSObject, NSApplicationDelegate {
             s.thermal = ProcessInfo.processInfo.thermalState
             if !demo { s.gameCPU = game.cpu / Double(max(ProcessInfo.processInfo.activeProcessorCount, 1)) }
             if let r = listener.reading(for: game.pids) { s.fps = r.fps; s.frameMs = r.avg; s.worstMs = r.worst }
-            window = Sensors.gameWindow(pids: game.pids)
+            if on { window = Sensors.gameWindow(pids: game.pids) }
         }
         return (game.pids, window, s)
     }
@@ -513,11 +619,12 @@ final class PerfOverlay: NSObject, NSApplicationDelegate {
             let s = OverlaySettings.read(appID: appID, profiles: cfg.profiles)
             if s != settings { settings = s; model.api = s.api; model.graphs = s.graphs; model.scale = s.scale }
         }
-        if settings.on { listener.start() } else { listener.stop() }
+        let collect = settings.history && demoSeconds == nil
+        if settings.on || collect { listener.start() } else { listener.stop() }
         let frag = fragment, on = settings.on, demo = demoSeconds != nil, l = listener, c = cpuMeter
         queue.async { [weak self] in
             guard let self else { return }
-            let (pids, window, s) = self.sample(fragment: frag, on: on, demo: demo, listener: l, cpuMeter: c)
+            let (pids, window, s) = self.sample(fragment: frag, on: on, collect: collect, demo: demo, listener: l, cpuMeter: c)
             DispatchQueue.main.async { MainActor.assumeIsolated { self.apply(pids: pids, window: window, stats: s) } }
         }
     }
@@ -530,7 +637,15 @@ final class PerfOverlay: NSObject, NSApplicationDelegate {
         if !demo {
             if game { seenGame = true; lastSeen = Date() }
             let gone = seenGame ? Date().timeIntervalSince(lastSeen) > 15 : Date().timeIntervalSince(started) > 240
-            if gone { NSApp.terminate(nil); return }
+            if gone {
+                if settings.history { recorder.save(appID: appID, dir: cfg.sessionsDir) }
+                NSApp.terminate(nil); return
+            }
+            if game && settings.history {
+                recorder.add(stats, front: inFront, hotC: cfg.hotChipC)
+                let hot = recorder.hotSeconds >= cfg.hotMinutes * 60
+                model.note = settings.guardOn && hot ? "Running hot: the cap drops a step next launch" : ""
+            }
         }
         if let logPath = env["OVERLAY_LOG"] {
             if !FileManager.default.fileExists(atPath: logPath) { FileManager.default.createFile(atPath: logPath, contents: nil) }

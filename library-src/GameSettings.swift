@@ -247,7 +247,7 @@ struct GameSettingsSheet: View {
     }
 
     private var rendererDirty: Bool {
-        model.specs.contains { !["game", "overlay", "overlayPosition"].contains($0.group) && model.values[$0.key] != model.saved[$0.key] }
+        model.specs.contains { !["game", "overlay", "overlayPosition", "smart"].contains($0.group) && model.values[$0.key] != model.saved[$0.key] }
     }
 
     var body: some View {
@@ -266,6 +266,7 @@ struct GameSettingsSheet: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 200)
             } else {
                 Form {
+                    CompatSection(gameID: game.id) { model.load() }
                     if let b = model.bottleneck {
                         Section("Performance") {
                             VStack(alignment: .leading, spacing: 4) {
@@ -330,6 +331,17 @@ struct GameSettingsSheet: View {
                             Text("Overlay")
                         } footer: {
                             Text("Takes effect a couple of seconds after you save, even while the game runs.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    let smartSpecs = model.specs.filter { $0.group == "smart" }
+                    if !smartSpecs.isEmpty {
+                        Section {
+                            ForEach(smartSpecs) { SettingRow(spec: $0, model: model) }
+                        } header: {
+                            Text("Smart features")
+                        } footer: {
+                            Text("Thermal guard and auto-tune use Session history, and change only the frame rate cap. The launcher log says when they do.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }

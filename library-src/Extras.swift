@@ -561,6 +561,8 @@ struct VerdictLabel: View {
         case "blocked": ("Won't run online", Color(red: 1, green: 0.45, blue: 0.4))
         case "warn": ("Anti-cheat", .orange)
         case "ok": ("Should run", Color(red: 0.4, green: 0.8, blue: 0.5))
+        case "works": ("Works", Color(red: 0.4, green: 0.8, blue: 0.5))
+        case "broken": ("Doesn't work", Color(red: 1, green: 0.45, blue: 0.4))
         default: ("No known blockers", .secondary)
         }
         Text(text).font(.caption.weight(.semibold)).foregroundStyle(color).help(note)

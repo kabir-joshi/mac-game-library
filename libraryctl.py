@@ -171,6 +171,14 @@ def cmd_compat(gid, refresh=False):
     if err:
         out['offline'] = err
     prof = read_json(os.path.join(CFG['profiles'], f'{gid}.json'))
+    tested = (prof or {}).get('tested') or {}
+    if tested.get('result') in ('works', 'broken'):
+        out['tested'] = tested
+        if out['verdict'] != 'blocked':
+            out['verdict'] = tested['result']
+            out['note'] = (f"Tested {tested.get('date', 'on this Mac')}: "
+                           + ('works. ' if tested['result'] == 'works' else "doesn't work. ")
+                           + ' '.join(tested.get('notes', [])))
     shared, cerr = community(gid, refresh)
     out['community'] = {'available': bool(shared), 'error': cerr, 'url': community_url(gid),
                         'notes': (shared or {}).get('notes', []), 'hasLocal': bool(prof),

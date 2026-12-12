@@ -308,12 +308,17 @@ play_epic() {
       >>"$CFG_LOGS/perfrec.log" 2>&1 &
     print "$(ts) performance recording started (perfrec pid $!)"
   fi
+  local last=$start now
+  secs=0
   while true; do
-    while path_running "$gfrag"; do sleep 3; done
+    while path_running "$gfrag"; do
+      sleep 3
+      now=$(date +%s); (( now - last < 60 )) && (( secs += now - last )); last=$now
+    done
     sleep 5
     path_running "$gfrag" || break
+    now=$(date +%s); last=$now
   done
-  secs=$(( $(date +%s) - start ))
   print "$(ts) game exited after $(( secs / 60 )) min; play time: $(epicctl played "$app" $secs 2>&1)"
   if steam_running; then
     print "$(ts) Steam is open; Wine left running"

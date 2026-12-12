@@ -598,10 +598,9 @@ struct HeroView: View {
                     } label: {
                         Image(systemName: "ellipsis")
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden)
-                    .tint(.white).foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.16)))
+                    .menuStyle(.button).menuIndicator(.hidden)
+                    .buttonStyle(IconButtonStyle())
+                    .fixedSize()
                     .help("More")
                 }
                 if let v = lib.verdicts[game.id], v.blocked {

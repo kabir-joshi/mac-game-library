@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "Defaults for games without their own profile",
+  "defaults": {
+    "graphicsLayer": "auto",
+    "fpsCap": 120,
+    "dxr": false,
+    "metal4": "default",
+    "metalfx": false,
+    "overlay": false,
+    "overlayGraphs": false,
+    "overlaySize": "medium",
+    "overlayX": 0,
+    "overlayY": 0
+  },
+  "costs": {
+    "fpsCap": "both",
+    "dxr": "gpu",
+    "metal4": "none",
+    "metalfx": "gpu",
+    "overlay": "none",
+    "overlayGraphs": "none",
+    "overlaySize": "none",
+    "overlayX": "none",
+    "overlayY": "none"
+  }
+}

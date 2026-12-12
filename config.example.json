@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "base": "~/Games/GameLibrary",
+  "wrapper": "Windows Games.app",
+  "defaultGame": "",
+  "hiddenAppIDs": [],
+  "library": {
+    "name": "Game Library",
+    "bundleID": "local.gamelibrary",
+    "folder": "~/Applications"
+  },
+  "launchers": []
+}

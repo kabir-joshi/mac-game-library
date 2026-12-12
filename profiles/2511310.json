@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "appid": "2511310",
+  "name": "Pro Cycling Manager 25",
+  "exes": [
+    "PCM.exe",
+    "PCM-Win64-Shipping.exe"
+  ],
+  "defaults": {
+    "fpsCap": 120,
+    "dxr": false,
+    "metal4": "default",
+    "resolutionScale": 74,
+    "upscalerQuality": 2
+  },
+  "settings": {},
+  "gameSettings": [
+    {
+      "key": "resolutionScale",
+      "label": "Render resolution",
+      "type": "percent",
+      "min": 50,
+      "max": 100,
+      "help": "Share of the {screenWidth} × {screenHeight} screen the game renders before upscaling. Lower takes load off the GPU.",
+      "cost": "gpu"
+    },
+    {
+      "key": "upscalerQuality",
+      "label": "Upscaling quality",
+      "type": "choice",
+      "options": [
+        [
+          0,
+          "Low"
+        ],
+        [
+          1,
+          "Medium"
+        ],
+        [
+          2,
+          "High"
+        ],
+        [
+          3,
+          "Epic"
+        ]
+      ],
+      "help": "Quality of Unreal's TSR upscaler (the in-game anti-aliasing setting).",
+      "cost": "gpu"
+    }
+  ],
+  "wine": {
+    "global": {
+      "HKCU\\Software\\Wine\\Mac Driver": {
+        "RetinaMode": "y"
+      },
+      "HKCU\\Control Panel\\Desktop": {
+        "LogPixels": "dword:000000c0"
+      }
+    },
+    "perExe": {
+      "Mac Driver": {
+        "LeftCommandIsCtrl": "n",
+        "RightCommandIsCtrl": "n"
+      },
+      "DllOverrides": {
+        "msvcp140": "native,builtin",
+        "msvcp140_1": "native,builtin",
+        "msvcp140_2": "native,builtin",
+        "vcruntime140": "native,builtin",
+        "vcruntime140_1": "native,builtin",
+        "concrt140": "native,builtin"
+      }
+    }
+  },
+  "configEdits": [
+    {
+      "file": "%APPDATA%/Pro Cycling Manager 2025/Config/Options.xml",
+      "format": "xmltag",
+      "set": {
+        "Option_DLL_FullscreenMode": "1",
+        "Option_DLL_ResolutionQuality": "{resolutionScale:.6f}",
+        "Option_DLL_AntiAliasingQuality": "{upscalerQuality}"
+      }
+    },
+    {
+      "file": "%LOCALAPPDATA%/Pro Cycling Manager 2025/Saved/Config/Windows/GameUserSettings.ini",
+      "format": "ini",
+      "set": {
+        "FullscreenMode": "1",
+        "LastConfirmedFullscreenMode": "1",
+        "PreferredFullscreenMode": "1",
+        "sg.ResolutionQuality": "{resolutionScale}",
+        "sg.AntiAliasingQuality": "{upscalerQuality}"
+      }
+    }
+  ],
+  "notes": [
+    "Borderless fullscreen (FullscreenMode=1) is required: exclusive fullscreen + Retina halves mouse coordinates.",
+    "DllOverrides fix the 'Visual C++ Runtime required' prompt from PCM.exe; applied per exe via AppDefaults.",
+    "Cmd keys are not Ctrl so Cmd-Q quits the game.",
+    "RetinaMode/LogPixels are prefix-wide (Steam uses them too)."
+  ],
+  "fixes": [
+    "Borderless fullscreen, so clicks land where you point on a Retina screen",
+    "Uses the Microsoft Visual C++ runtime, so the launcher stops asking to install it",
+    "⌘Q quits the game (Command isn't treated as Ctrl)",
+    "Full Retina resolution for Steam and the game"
+  ]
+}

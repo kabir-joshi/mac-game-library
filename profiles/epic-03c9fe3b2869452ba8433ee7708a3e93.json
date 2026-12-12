@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "appid": "epic-03c9fe3b2869452ba8433ee7708a3e93",
+  "name": "F1® Manager 2024",
+  "auto": true,
+  "exes": [
+    "F1Manager24.exe"
+  ],
+  "defaults": {},
+  "settings": {},
+  "wine": {
+    "perExe": {
+      "Mac Driver": {
+        "LeftCommandIsCtrl": "n",
+        "RightCommandIsCtrl": "n"
+      },
+      "X11 Driver": {
+        "EmulateModeset": "y"
+      }
+    },
+    "global": {
+      "HKCU\\Software\\Wine\\DllOverrides": {
+        "*EOSOVH-Win64-Shipping": "",
+        "*EOSOVH-Win32-Shipping": ""
+      }
+    },
+    "highDpiAware": true
+  },
+  "fixes": [
+    "Borderless fullscreen at every launch, so clicks work on a Retina screen. Pick \"Borderless\" in the game, not \"Fullscreen\": exclusive Fullscreen loses mouse clicks under Wine here, at any resolution. If you pick it anyway, the next launch puts Borderless back.",
+    "Wine treats the game as high-DPI aware (AppCompatFlags HIGHDPIAWARE), so Borderless renders at the full Retina resolution instead of half size stretched up",
+    "Resolution changes in the game are emulated by Wine (EmulateModeset), so the Mac display mode stays native and clicks stay aligned",
+    "⌘Q quits the game (Command isn't treated as Ctrl)",
+    "Epic overlay (EOS Overlay) is off: its hook DLL is disabled in Wine. Under Wine + D3DMetal its renderer crashes, and it can swallow mouse clicks."
+  ],
+  "notes": [
+    "Created automatically on 2026-12-06 from the game files (gamescan.py); settings start at the defaults in default.json."
+  ],
+  "configEdits": [
+    {
+      "file": "%LOCALAPPDATA%/F1Manager24/Saved/Config/Windows/GameUserSettings.ini",
+      "format": "ini",
+      "set": {
+        "FullscreenMode": "1",
+        "LastConfirmedFullscreenMode": "1",
+        "PreferredFullscreenMode": "1"
+      },
+      "note": "exclusive Fullscreen loses mouse clicks under Wine on this Mac; Borderless fills the screen the same way"
+    },
+    {
+      "file": "%LOCALAPPDATA%/F1Manager24/Saved/Config/WindowsNoEditor/GameUserSettings.ini",
+      "format": "ini",
+      "set": {
+        "FullscreenMode": "1",
+        "LastConfirmedFullscreenMode": "1",
+        "PreferredFullscreenMode": "1"
+      },
+      "note": "exclusive Fullscreen loses mouse clicks under Wine on this Mac; Borderless fills the screen the same way"
+    }
+  ]
+}

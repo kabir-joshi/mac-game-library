@@ -8,7 +8,7 @@ epicctl.py install APP            download/install or update (one at a time; oth
 epicctl.py cancel APP             stop an install (Legendary resumes it next time); a queued one is dropped
 epicctl.py uninstall APP          remove from Legendary, game folder to the Trash
 epicctl.py info APP               installed game: paths, exe, process match (no secrets)
-epicctl.py launch-bat APP OUT     write a .bat (mode 600) that starts the game with its Epic login
+epicctl.py launch-bat APP OUT [--override-exe REL]  write a .bat (mode 600) that starts the game with its Epic login
 epicctl.py played APP SECONDS     add a finished session to epic/playtime.json
 """
 import fcntl
@@ -487,11 +487,16 @@ def bat_arg(a):
     return a
 
 
-def cmd_launch_bat(app, out):
+def cmd_launch_bat(app, out, override=None):
     check_app(app)
     if app not in installed():
         die(f'epic-{app} is not installed', 2)
-    rc, so, err = legendary(['launch', app, '--json', '--no-wine'], timeout=120)
+    extra = []
+    if override:
+        if override.startswith('/') or '..' in override.replace('\\', '/').split('/'):
+            die('--override-exe must be a path inside the game folder', 2)
+        extra = ['--override-exe', override]
+    rc, so, err = legendary(['launch', app, '--json', '--no-wine'] + extra, timeout=120)
     if rc != 0 or not so.strip().startswith('{'):
         reason = lgd_error(err.splitlines(), rc)
         if 'out of date' in reason.lower() or 'update' in reason.lower():
@@ -544,6 +549,8 @@ def main(argv):
         {'install': cmd_install, 'cancel': cmd_cancel, 'uninstall': cmd_uninstall, 'info': cmd_info}[cmd](rest[0])
     elif cmd == 'launch-bat' and len(rest) == 2:
         cmd_launch_bat(rest[0], rest[1])
+    elif cmd == 'launch-bat' and len(rest) == 4 and rest[2] == '--override-exe':
+        cmd_launch_bat(rest[0], rest[1], rest[3])
     elif cmd == 'played' and len(rest) == 2:
         cmd_played(rest[0], rest[1])
     else:

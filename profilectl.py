@@ -2,6 +2,7 @@
 USAGE = """\
 profilectl.py env APPID            D3DMetal env vars (NAME=value; empty value = unset)
 profilectl.py layer APPID          "MODE LAYER": wrapper renderer mode and the game's graphics layer
+profilectl.py launch-exe APPID     the Shipping .exe to start directly when Skip the Unreal starter is on (exit 3 if not)
 profilectl.py reg APPID OUTFILE    write a REGEDIT4 file with the profile's Wine settings
 profilectl.py config APPID         apply in-game config edits (game must not be running)
 profilectl.py get APPID            the resolved profile as JSON
@@ -25,6 +26,14 @@ import time
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def shipping_exe(prof):
+    paths = [p.replace('\\', '/') for p in (prof.get('detected') or {}).get('exePaths') or []]
+    ship = [p for p in paths if re.search(r'/Binaries/Win64/[^/]+-Win64-Shipping\.exe$', p, re.I)]
+    if not ship:
+        ship = [p for p in paths if re.search(r'/Binaries/Win64/[^/]+\.exe$', p, re.I)]
+    return ship[0] if ship else None
 
 
 def on_battery():
@@ -95,6 +104,9 @@ GENERIC_SETTINGS = [
     {'key': 'overlayY', 'label': 'Overlay down', 'type': 'percent', 'group': 'overlayPosition', 'min': 0, 'max': 100},
     {'key': 'overlayGraphs', 'label': 'Overlay graphs', 'type': 'bool', 'group': 'overlay',
      'help': 'Adds framerate and frametime graphs under the numbers (one point per second).'},
+    {'key': 'skipStarter', 'label': 'Skip the Unreal starter', 'type': 'bool', 'group': 'launch',
+     'help': 'Starts Binaries/Win64/*-Shipping.exe directly instead of the small starter .exe. Fixes a false '
+             '"Visual C++ Runtime required" error some Unreal games show under Wine. Steam launch options are not passed.'},
     {'key': 'sessionHistory', 'label': 'Session history', 'type': 'bool', 'group': 'smart',
      'help': 'Records fps, temperatures and battery use for every play session (Performance History shows them).'},
     {'key': 'thermalGuard', 'label': 'Thermal guard', 'type': 'bool', 'group': 'smart',
@@ -691,6 +703,12 @@ def main(argv):
                 json.dump(applied, f)
         for k, v in env_for(prof, settings).items():
             print(f'{k}={v}')
+    elif cmd == 'launch-exe':
+        prof, _, settings, _, _ = load(appid)
+        rel = shipping_exe(prof) if settings.get('skipStarter') else None
+        if not rel:
+            sys.exit(3)
+        print(rel)
     elif cmd == 'layer':
         prof, _, settings, _, _ = load(appid)
         cur = layer_info(prof, settings)['current']

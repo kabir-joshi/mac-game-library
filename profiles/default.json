@@ -2,6 +2,7 @@
   "schema": 1,
   "name": "Defaults for games without their own profile",
   "defaults": {
+    "skipStarter": false,
     "graphicsLayer": "auto",
     "fpsCap": 120,
     "dxr": false,
@@ -19,6 +20,7 @@
     "saveBackups": 5
   },
   "costs": {
+    "skipStarter": "none",
     "fpsCap": "both",
     "dxr": "gpu",
     "metal4": "none",

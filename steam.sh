@@ -223,6 +223,7 @@ game_check() {
   return 0
 }
 
+first_run_redists() { local r; r=$(/usr/bin/python3 -I "$HERE/runtimectl.py" first-run $1 2>&1) && [[ -n $r ]] && print "$(ts) runtimes: ${r[1,300]}"; }
 save_backup() { print "$(ts) saves: $(/usr/bin/python3 -I "$HERE/savectl.py" backup $1 2>&1 | tail -c 300)"; }
 winpath() { local p=${1:A}; print -r -- "Z:${p//\//\\}"; }
 program_dirs() {
@@ -252,7 +253,7 @@ start_overlay() {
 }
 
 play_epic() {
-  local app=${APPID#epic-} info gfrag out rc regline start secs mode
+  local app=${APPID#epic-} info gfrag out rc regline start secs mode exe
   local -a others
   EBAT="$CFG_LOGS/.play-$APPID.bat"; EGBAT="$CFG_LOGS/.play-$APPID.game.bat"
   print "$(ts) [pid $$, parent: $(ps -o command= -p $PPID | cut -c1-80)]"
@@ -283,7 +284,12 @@ play_epic() {
     print "$(ts) engine: $(snapctl engine-check 2>&1)"
   fi
   rm -f "$EBAT" "$EGBAT"
-  if ! out=$(epicctl launch-bat "$app" "$EGBAT" 2>&1); then
+  first_run_redists $APPID
+  local -a over=()
+  if exe=$(profilectl launch-exe $APPID 2>/dev/null); then
+    over=(--override-exe "$exe"); print "$(ts) skipping the Unreal starter: launching $exe"
+  fi
+  if ! out=$(epicctl launch-bat "$app" "$EGBAT" $over 2>&1); then
     print "$(ts) NOT launching: ${out##*$'\n'}"; return
   fi
   out=$(profilectl reg $APPID "$CFG_LOGS/.profile-$APPID.reg" 2>&1); rc=$?
@@ -479,8 +485,16 @@ case "$1" in
       print "$(ts) graphics layer: $WANT_LAYER (wrapper mode $WANT_MODE)"
       ensure_steam || exit 0
       apply_reg $APPID
-      print "$(ts) sending -applaunch $APPID"
-      wrapper_wine "$STEAM_EXE" -applaunch $APPID
+      first_run_redists $APPID
+      if exe=$(profilectl launch-exe $APPID 2>/dev/null) && [[ -n "$DIR" && -f "$STEAMDIR/steamapps/common/$DIR/$exe" ]]; then
+        exe="$STEAMDIR/steamapps/common/$DIR/$exe"
+        local wexe="C:${${exe#$PREFIX/drive_c}//\//\\}"
+        print "$(ts) skipping the Unreal starter: starting $wexe with Steam running"
+        ( cd "${exe:h}" && export SteamAppId=$APPID SteamGameId=$APPID && wrapper_wine "$wexe" >>"$LOG" 2>&1 & )
+      else
+        print "$(ts) sending -applaunch $APPID"
+        wrapper_wine "$STEAM_EXE" -applaunch $APPID
+      fi
       rmdir "$LOCK" 2>/dev/null
 
       if [[ -z "$DIR" ]]; then

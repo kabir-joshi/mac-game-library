@@ -247,7 +247,7 @@ struct GameSettingsSheet: View {
     }
 
     private var rendererDirty: Bool {
-        model.specs.contains { !["game", "overlay", "overlayPosition", "smart"].contains($0.group) && model.values[$0.key] != model.saved[$0.key] }
+        model.specs.contains { !["game", "overlay", "overlayPosition", "smart", "launch"].contains($0.group) && model.values[$0.key] != model.saved[$0.key] }
     }
 
     var body: some View {
@@ -333,6 +333,12 @@ struct GameSettingsSheet: View {
                         } footer: {
                             Text("Takes effect a couple of seconds after you save, even while the game runs.")
                                 .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    let launchSpecs = model.specs.filter { $0.group == "launch" }
+                    if !launchSpecs.isEmpty {
+                        Section("Launch") {
+                            ForEach(launchSpecs) { SettingRow(spec: $0, model: model) }
                         }
                     }
                     let smartSpecs = model.specs.filter { $0.group == "smart" }

@@ -4,6 +4,8 @@ runtimectl.py status GAME                 JSON: DLLs the game needs that Windows
                                           installers that came with the game
 runtimectl.py install GAME RUNTIME_ID     download a runtime from Microsoft, check it, and install it silently
 runtimectl.py install GAME --bundled REL  run an installer that came with the game (REL is relative to the game folder)
+runtimectl.py first-run GAME              once per install: run the game's own runtime installers that aren't
+                                          already satisfied (never fails; prints what it did)
 """
 import hashlib
 import importlib.util
@@ -299,13 +301,58 @@ def install(gid, what, bundled=False):
     return {'installed': rt['name'], 'code': code, 'status': status(gid)}
 
 
+def first_run(gid):
+    marker = os.path.join(CFG['logs'], f'.redists-{gid}.json')
+    try:
+        root, _ = game_root(gid)
+    except RuntimeError_:
+        return ''
+    done = read_json(marker, {}) or {}
+    if done.get('root') == root:
+        return ''
+    vc_ok = all(runtime_installed(rt) for rt in CFG['runtimes'])
+    ran, skipped, failed = [], [], []
+    for b in bundled_installers(root):
+        if re.search(r'vc_?redist|vcredist|ueprereq', b['name'], re.I) and vc_ok:
+            skipped.append(b['label'])
+            continue
+        try:
+            run_installer(os.path.join(root, b['rel']), b['args'], b['label'])
+            ran.append(b['label'])
+        except RuntimeError_ as e:
+            failed.append(f"{b['label']} ({e})")
+    os.makedirs(CFG['logs'], exist_ok=True)
+    with open(marker, 'w', encoding='utf-8') as f:
+        json.dump({'root': root, 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'ran': ran, 'skipped': skipped,
+                   'failed': failed}, f)
+    parts = []
+    if ran:
+        parts.append('first launch, ran ' + ', '.join(ran))
+    if skipped:
+        parts.append('skipped ' + ', '.join(sorted(set(skipped))) + ' (Visual C++ already installed)')
+    if failed:
+        parts.append('failed ' + '; '.join(failed))
+    msg = '; '.join(parts)
+    if msg:
+        log(f'{gid}: {msg}')
+    return msg
+
+
 def main(argv):
-    if len(argv) < 3 or argv[1] not in ('status', 'install'):
+    if len(argv) < 3 or argv[1] not in ('status', 'install', 'first-run'):
         print(USAGE, file=sys.stderr)
         sys.exit(2)
     gid = argv[2]
     if not GAMECFG.GAME_ID.fullmatch(gid):
         die('GAME must be a Steam appid or epic-<AppName>')
+    if argv[1] == 'first-run':
+        try:
+            msg = first_run(gid)
+        except Exception as e:
+            msg = f'first-launch check skipped ({type(e).__name__}: {e})'
+        if msg:
+            print(msg)
+        return
     try:
         if argv[1] == 'status':
             out = status(gid)

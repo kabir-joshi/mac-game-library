@@ -20,6 +20,7 @@ struct AppConfig {
     var defaultGame = ""
     var hiddenAppIDs: Set<String> = []
     var problems: [String] = []
+    var needsDeveloperTools = false
 
     static let shared = AppConfig.load()
 
@@ -45,6 +46,7 @@ struct AppConfig {
         let fm = FileManager.default
         if let s = Bundle.main.object(forInfoDictionaryKey: "GameLibraryScripts") as? String,
            fm.fileExists(atPath: s + "/gamecfg.py") { return s }
+        if let s = bundledScripts() { return s }
         if let d = try? Data(contentsOf: URL(fileURLWithPath: configFile())),
            let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
            let b = j["base"] as? String, !b.isEmpty {
@@ -54,9 +56,38 @@ struct AppConfig {
         return ""
     }
 
+    static func bundledScripts() -> String? {
+        var url = Bundle.main.bundleURL
+        for _ in 0..<4 {
+            let s = url.appendingPathComponent("Contents/Resources/scripts").path
+            if url.pathExtension == "app", FileManager.default.fileExists(atPath: s + "/gamecfg.py") { return s }
+            url.deleteLastPathComponent()
+            while url.pathExtension != "app" && url.path != "/" { url.deleteLastPathComponent() }
+            if url.path == "/" { return nil }
+        }
+        return nil
+    }
+
+    static func hasDeveloperTools() -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/xcode-select")
+        p.arguments = ["-p"]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return false }
+        p.waitUntilExit()
+        return p.terminationStatus == 0
+    }
+
     static func load() -> AppConfig {
         var c = AppConfig()
         c.configPath = configFile()
+        guard hasDeveloperTools() else {
+            c.needsDeveloperTools = true
+            c.scripts = scriptsDir()
+            c.problems = ["Apple's developer tools aren't installed yet"]
+            return c
+        }
         let dir = scriptsDir()
         guard !dir.isEmpty else {
             c.problems = ["gamecfg.py not found: rebuild with library-src/build.sh, or set \"base\" in \(c.configPath)"]

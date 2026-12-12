@@ -779,7 +779,7 @@ struct StatusBar: View {
                 Text("If keys don't respond in game, press ⌘Tab away and back once.")
                     .foregroundStyle(.white.opacity(0.4)).lineLimit(1).truncationMode(.tail)
             }
-            if let problem = cfg.problems.first {
+            if let problem = cfg.problems.first, !cfg.wrapper.isEmpty {
                 Button {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cfg.configPath)])
                 } label: {
@@ -877,19 +877,12 @@ struct ContentView: View {
         }
     }
 
-    var empty: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "gamecontroller").font(.system(size: 56)).foregroundStyle(.white.opacity(0.4))
-            if cfg.wrapper.isEmpty {
-                Text("No Wine wrapper yet").font(.title2.bold()).foregroundStyle(.white)
-                Text("Put your Wine wrapper app (with D3DMetal) in \(tildePath(cfg.base)), then reopen Game Library. The README explains how to make one.")
-                    .foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center).frame(maxWidth: 520)
-                Button("Show Folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cfg.base)])
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.top, 6)
-            } else {
+    @ViewBuilder var empty: some View {
+        if cfg.wrapper.isEmpty || cfg.needsDeveloperTools {
+            SetupView()
+        } else {
+            VStack(spacing: 14) {
+                Image(systemName: "gamecontroller").font(.system(size: 56)).foregroundStyle(.white.opacity(0.4))
                 Text("No games installed yet").font(.title2.bold()).foregroundStyle(.white)
                 Text("Install a game from Steam or Epic Games, and it will show up here.").foregroundStyle(.white.opacity(0.6))
                 HStack(spacing: 10) {
@@ -898,8 +891,8 @@ struct ContentView: View {
                 }
                 .padding(.top, 6)
             }
+            .frame(maxWidth: .infinity).padding(.top, 180)
         }
-        .frame(maxWidth: .infinity).padding(.top, 180)
     }
 }
 
@@ -917,6 +910,10 @@ struct GameLibraryApp: App {
                 }
             }
             exit(0)
+        }
+        if cfg.scripts.hasSuffix(".app/Contents/Resources/scripts") {
+            let helpers = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers").path
+            Shell.run("/usr/bin/xattr -dr com.apple.quarantine \(shq(helpers)) >/dev/null 2>&1 &")
         }
         if let i = CommandLine.arguments.firstIndex(of: "--test-settings"), i + 1 < CommandLine.arguments.count {
             exit(MainActor.assumeIsolated { runSettingsSelfTest(appid: CommandLine.arguments[i + 1]) })

@@ -1,0 +1,13 @@
+Game Library is free and isn't notarized by Apple (that needs a paid Apple developer account),
+so macOS blocks it the first time. To open it:
+
+1. Drag Game Library into Applications.
+2. Double-click it. macOS says it can't check it. Click Done.
+3. Open System Settings > Privacy & Security, scroll down, and click "Open Anyway" next to Game Library.
+4. Confirm with Open Anyway (and your password or Touch ID if asked).
+
+You only do this once. After that it opens normally.
+
+On first launch Game Library walks you through setup: Apple's free developer tools, then Wine,
+Windows, D3DMetal and Steam (about 350 MB, downloaded from Sikarugir and Valve).
+You need an Apple Silicon Mac with macOS 14 or later, and your own copies of the games.

@@ -105,7 +105,10 @@ def mac_locale():
 
 def legendary(args, stdin=None, timeout=300):
     if not os.path.exists(LEGENDARY):
-        die(f'Legendary is not installed ({LEGENDARY}); run setup.sh to download it')
+        r = subprocess.run(['/usr/bin/python3', '-I', os.path.join(HERE, 'wrapperctl.py'), 'legendary'],
+                           capture_output=True, text=True)
+        if r.returncode != 0 or not os.path.exists(LEGENDARY):
+            die(f'Legendary is not installed and couldn\'t be downloaded: {(r.stderr or r.stdout).strip()[-300:]}')
     os.makedirs(CFG, exist_ok=True)
     p = subprocess.run([LEGENDARY] + args, input=stdin, capture_output=True, text=True,
                        env=lgd_env(), cwd=CFG, timeout=timeout)

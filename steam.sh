@@ -242,6 +242,7 @@ game_running() {
 
 start_overlay() {
   local helper="$CFG_LIBRARY_FOLDER/$CFG_LIBRARY_NAME.app/Contents/Helpers/Performance Overlay.app/Contents/MacOS/PerfOverlay"
+  [[ $HERE == *.app/Contents/Resources/scripts ]] && helper="${HERE:h:h}/Helpers/Performance Overlay.app/Contents/MacOS/PerfOverlay"
   if [[ ! -x $helper ]]; then print "$(ts) overlay: helper not built ($helper)"; return; fi
   pkill -f "$helper" 2>/dev/null
   nohup "$helper" "$1" >/dev/null 2>&1 &

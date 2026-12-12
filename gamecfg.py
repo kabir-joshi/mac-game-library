@@ -18,12 +18,15 @@ import os
 import plistlib
 import re
 import shlex
+import shutil
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+BUNDLED = re.search(r'\.app/Contents/Resources/scripts$', HERE) is not None
+BUNDLED_BASE = '~/Games/Game Library'
 
 DEFAULTS = {
     'version': 1,
@@ -39,6 +42,20 @@ DEFAULTS = {
     'hiddenAppIDs': [],
     'library': {'name': 'Game Library', 'bundleID': 'local.gamelibrary', 'folder': '~/Applications'},
     'launchers': [],
+    'wine': {
+        'wrapperName': 'Windows Games.app',
+        'templateRepo': 'Sikarugir-App/Template',
+        'templateTag': 'v1.0',
+        'templatePrefix': 'Template-',
+        'engineURL': 'https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_6.tar.xz',
+        'engineSHA256': '9da7ee0cbf386522f3a9906943726d9c3c125dbbd9ab120e3cde80e88d6091b2',
+        'steamSetupURL': 'https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe',
+    },
+    'legendary': {
+        'version': '0.21.1',
+        'url': 'https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_macOS_arm64',
+        'sha256': 'd87978321dba9cb731fab40c72f0a30bed55baca8b5341ab21024c5733cd837e',
+    },
 }
 GAME_ID = re.compile(r'\d+|epic-[A-Za-z0-9_.-]{1,80}')
 
@@ -81,11 +98,13 @@ def write_config(path, cfg):
 def read_config():
     path = config_path()
     if not os.path.exists(path):
-        cfg = copy.deepcopy(DEFAULTS)
-        cfg['base'] = tilde(HERE)
-        found = discover(HERE, cfg)
+        cfg = {'version': 1, 'base': BUNDLED_BASE if BUNDLED else tilde(HERE)}
+        base = os.path.expanduser(cfg['base'])
+        os.makedirs(base, exist_ok=True)
+        found = discover(base, dict(DEFAULTS))
         for k in ('wrapper', 'prefix', 'steamDir', 'windowsUser'):
-            cfg[k] = found.get(k + 'Rel', '')
+            if found.get(k + 'Rel'):
+                cfg[k] = found[k + 'Rel']
         write_config(path, cfg)
     try:
         with open(path, encoding='utf-8') as f:
@@ -161,11 +180,34 @@ def discover(base, cfg):
     return out
 
 
+def seed_profiles(dst):
+    src = os.path.join(HERE, 'profiles')
+    if not os.path.isdir(src) or os.path.realpath(src) == os.path.realpath(dst):
+        return
+    os.makedirs(dst, exist_ok=True)
+    for name in os.listdir(src):
+        if not name.endswith('.json'):
+            continue
+        s, d = os.path.join(src, name), os.path.join(dst, name)
+        if os.path.exists(d) and name != 'default.json':
+            continue
+        try:
+            if os.path.exists(d):
+                with open(s, 'rb') as a, open(d, 'rb') as b:
+                    if a.read() == b.read():
+                        continue
+            shutil.copyfile(s, d + '.tmp')
+            os.replace(d + '.tmp', d)
+        except OSError:
+            pass
+
+
 def resolve():
     cfg = read_config()
-    base = os.path.normpath(os.path.expanduser(cfg.get('base') or HERE))
+    base = os.path.normpath(os.path.expanduser(cfg.get('base') or (BUNDLED_BASE if BUNDLED else HERE)))
     found = discover(base, cfg)
     dirs = {k: under(base, v) for k, v in cfg['dirs'].items()}
+    seed_profiles(dirs['profiles'])
     hidden = [str(x) for x in cfg.get('hiddenAppIDs') or []]
     default_game = str(cfg.get('defaultGame') or '')
     problems = list(found['problems'])
@@ -203,6 +245,9 @@ def resolve():
         'library': {'name': lib.get('name') or 'Game Library', 'bundleID': lib.get('bundleID') or 'local.gamelibrary',
                     'folder': os.path.expanduser(lib.get('folder') or '~/Applications')},
         'launchers': launchers,
+        'bundled': BUNDLED,
+        'wine': cfg['wine'],
+        'legendary': cfg['legendary'],
         'problems': problems,
     }
 
@@ -262,7 +307,7 @@ def shell_lines(r):
         if k == 'library':
             for kk, vv in v.items():
                 lines.append(f'{name("library_" + kk)}={shlex.quote(vv)}')
-        elif k == 'launchers':
+        elif k == 'launchers' or isinstance(v, dict):
             continue
         elif isinstance(v, list):
             lines.append(f'{name(k)}=(' + ' '.join(shlex.quote(str(x)) for x in v) + ')')

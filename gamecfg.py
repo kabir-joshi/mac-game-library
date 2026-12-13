@@ -84,7 +84,7 @@ DEFAULTS = {
     },
     'runs': {
         'quickExitSeconds': 60,
-        'worksMinutes': 5,
+        'worksMinutes': 3,
     },
     'rescue': {
         'enabled': True,

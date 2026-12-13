@@ -13,6 +13,7 @@ cp "$ROOT"/{gamecfg,gamescan,profilectl,epicctl,perfrec,snapctl,wrapperctl,sessi
 cp "$HERE"/*.swift "$HERE"/build.sh "$HERE"/export.sh "$HERE"/make-dmg.sh "$DEST/library-src/"
 mkdir -p "$DEST/library-src/release"
 cp "$HERE"/release/* "$DEST/library-src/release/"
+cp "$HERE/release/ROADMAP.md" "$DEST/"
 cp "$HERE/release/README.md" "$HERE/release/LICENSE" "$HERE/release/config.example.json" "$DEST/"
 cp "$HERE/release/gitignore" "$DEST/.gitignore"
 /usr/bin/python3 -I - "$ROOT/profiles" "$DEST/profiles" <<'PY'

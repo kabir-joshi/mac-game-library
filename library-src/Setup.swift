@@ -120,7 +120,7 @@ struct SetupView: View {
                 }
             }
             step(3, "Your games", done: false,
-                 note: "Sign in to Steam when it opens, or to Epic Games from the bottom bar, then install a game you own.") {
+                 note: "Sign in to Steam when it opens, or to Epic Games from the ⋯ menu next to Steam at the bottom of the sidebar, then install a game you own.") {
                 if model.done || s.windows {
                     Button("Open Library") { model.relaunch() }.buttonStyle(PrimaryButtonStyle())
                 }

@@ -13,7 +13,8 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 
 ## What it does
 
-- **One library** for your Steam and Epic games, with Play buttons, play time and cover art.
+- **One library** for your Steam and Epic games, with play time and cover art. On macOS 26 and later it uses the system's Liquid Glass look: a glass sidebar, a full-width artwork header for the selected game with Play, settings and more, a Continue Playing row and your whole library below. Each game shows whether it Works, Won't Run or hasn't been checked yet, based on your own runs and the anti-cheat list. Older macOS versions get the same layout without the glass.
+- **Everything in one window**: Search, Get Games, Downloads, Play Sessions, Save Backups, Storage, Snapshots, Wine Engine and Controller are pages in the sidebar. Downloads lists the Steam and Epic games you own but haven't installed, each labeled by whether anti-cheat will get in the way.
 - **Per-game profiles** (`profiles/`): graphics layer (D3DMetal, DXVK or DXMT), frame rate cap, ray tracing on/off, DLSS through MetalFX, Wine registry fixes and game config edits applied at every launch. Profiles for unknown games are created automatically by scanning the game's files (`gamescan.py`).
 - **Epic Games** through [Legendary](https://github.com/legendary-gl/legendary) (downloaded when you first need it, checksum checked, run as a separate program). You sign in on Epic's own page and paste the code into the app; it is passed to Legendary and never stored by Game Library.
 - **Performance overlay**: fps, frame time, CPU and GPU use, chip and battery temperature and thermal state, drawn over the game window only. Turn it on, move it and resize it in each game's settings.
@@ -49,7 +50,7 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 | | |
 |---|---|
 | ![Downloads](docs/images/downloads.png) | ![Storage](docs/images/storage.png) |
-| **Downloads**: games on your Steam account, labeled by whether they'll run | **Storage**: what each game and part of the setup uses |
+| **Downloads**: games on your Steam and Epic accounts, labeled by whether they'll run | **Storage**: what each game and part of the setup uses |
 | ![Snapshots](docs/images/snapshots.png) | ![Wine Engine](docs/images/wine-engine.png) |
 | **Snapshots**: a rollback point before every change | **Wine Engine**: try a newer Wine, switch back anytime |
 | ![Epic Games](docs/images/epic.png) | |

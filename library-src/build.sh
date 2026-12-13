@@ -57,7 +57,7 @@ if (( ! $#ONE )); then
   APP="$CFG_LIBRARY_FOLDER/$CFG_LIBRARY_NAME.app"
   swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos14.0 \
     "$SRC/GameLibrary.swift" "$SRC/GameSettings.swift" "$SRC/PerformanceView.swift" "$SRC/SnapshotsView.swift" \
-    "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Extras.swift" "$SRC/Tools.swift" "$SRC/Config.swift" -o "$OUT/GameLibrary"
+    "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Extras.swift" "$SRC/Tools.swift" "$SRC/Config.swift" "$SRC/HomeView.swift" -o "$OUT/GameLibrary"
   DEST=$APP
   APP="$OUT/app/$CFG_LIBRARY_NAME.app"
   rm -rf "$APP"

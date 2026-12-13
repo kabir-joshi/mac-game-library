@@ -196,7 +196,6 @@ struct SessionsWindow: View {
         .frame(minWidth: 820, minHeight: 560)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("Play Sessions")
-        .preferredColorScheme(.dark)
         .onChange(of: store.gameID) { _, id in store.load(id) }
         .onAppear { store.load(store.gameID) }
     }
@@ -249,7 +248,7 @@ struct SessionsWindow: View {
         }
         .chartXSelection(value: $store.hover)
         .chartXAxis(.hidden)
-        .chartYAxis { AxisMarks(position: .leading) { AxisGridLine().foregroundStyle(.white.opacity(0.08)); AxisValueLabel() } }
+        .chartYAxis { AxisMarks(position: .leading) { AxisGridLine().foregroundStyle(.primary.opacity(0.08)); AxisValueLabel() } }
         .chartYAxisLabel("Average fps")
     }
 
@@ -401,7 +400,6 @@ struct SavesWindow: View {
         .frame(minWidth: 720, minHeight: 460)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("Save Backups")
-        .preferredColorScheme(.dark)
         .onChange(of: store.gameID) { _, id in store.selected = nil; store.message = nil; store.load(id) }
         .onAppear { store.load(store.gameID) }
         .alert("Restore this backup?", isPresented: Binding(get: { store.confirm != nil }, set: { if !$0 { store.confirm = nil } }),
@@ -497,7 +495,7 @@ struct ControllerWindow: View {
                         }
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.05)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
                 }
                 Spacer()
             }
@@ -506,7 +504,6 @@ struct ControllerWindow: View {
         .frame(minWidth: 520, minHeight: 360)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("Controller Test")
-        .preferredColorScheme(.dark)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
     }
@@ -519,8 +516,8 @@ struct StickView: View {
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.25), lineWidth: 1).frame(width: 64, height: 64)
-                Circle().fill(Color.white).frame(width: 10, height: 10)
+                Circle().stroke(Color.primary.opacity(0.25), lineWidth: 1).frame(width: 64, height: 64)
+                Circle().fill(Color.primary).frame(width: 10, height: 10)
                     .offset(x: point.x * 27, y: -point.y * 27)
             }
             Text(name).font(.caption).foregroundStyle(.secondary)
@@ -626,7 +623,7 @@ struct StoreRow: View {
     var body: some View {
         HStack(spacing: 12) {
             AsyncImage(url: URL(string: item.image)) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: {
-                Color.white.opacity(0.06)
+                Color.primary.opacity(0.06)
             }
             .frame(width: 92, height: 35).clipShape(RoundedRectangle(cornerRadius: 4))
             VStack(alignment: .leading, spacing: 2) {
@@ -699,7 +696,6 @@ struct StoreWindow: View {
         .frame(minWidth: 640, minHeight: 560)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("Get Games")
-        .preferredColorScheme(.dark)
         .onAppear { model.loadOwned() }
         .alert(model.confirming.map { $0.verdict == "blocked" ? "Anti-cheat will block \($0.name)" : "\($0.name) has anti-cheat" } ?? "",
                isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }),
@@ -825,7 +821,6 @@ struct CreditsWindow: View {
         .frame(minWidth: 520, minHeight: 520)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("Credits & Support")
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -1120,7 +1115,6 @@ struct DiskWindow: View {
         }
         .frame(minWidth: 560, minHeight: 480)
         .background(Color(nsColor: .windowBackgroundColor))
-        .preferredColorScheme(.dark)
         .onAppear { model.load() }
     }
 }

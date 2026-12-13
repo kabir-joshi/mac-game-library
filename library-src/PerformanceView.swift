@@ -207,7 +207,6 @@ struct PerformanceWindow: View {
             detail
         }
         .navigationTitle(game.map { "\($0.name) Performance" } ?? "Performance")
-        .preferredColorScheme(.dark)
         .frame(minWidth: 820, minHeight: 560)
         .onAppear { store.load(appid: game?.id) }
         .onChange(of: game?.id) { _, id in store.load(appid: id) }

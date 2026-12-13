@@ -150,7 +150,6 @@ struct SnapshotsWindow: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .frame(minWidth: 760, minHeight: 440)
         .navigationTitle("Snapshots")
-        .preferredColorScheme(.dark)
         .onAppear { store.load() }
         .onReceive(tick) { _ in store.load() }
         .sheet(item: $store.restoreTarget) { s in

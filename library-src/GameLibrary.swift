@@ -223,6 +223,7 @@ enum Phase: Equatable {
 
 struct RunStats: Equatable {
     var launches = 0, quickCloses = 0, rescues = 0
+    var worked = false
 
     var text: String? {
         var parts: [String] = []
@@ -354,7 +355,7 @@ final class Library: ObservableObject {
             let st = (sj ?? [:]).compactMapValues { x -> RunStats? in
                 guard let d = x as? [String: Any] else { return nil }
                 return RunStats(launches: Int(num(d["launches"]) ?? 0), quickCloses: Int(num(d["quickCloses"]) ?? 0),
-                                rescues: Int(num(d["rescues"]) ?? 0))
+                                rescues: Int(num(d["rescues"]) ?? 0), worked: d["worked"] as? Bool ?? false)
             }
             await MainActor.run {
                 if v != self.verdicts { self.verdicts = v }
@@ -657,380 +658,34 @@ struct PlayControl: View {
     }
 }
 
-let heroHeight: CGFloat = 400
-
-struct HeroView: View {
-    let game: Game
-    @EnvironmentObject var lib: Library
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Color.clear
-            VStack(alignment: .leading, spacing: 14) {
-                if let logo = ImageCache.shared.image(game.logoPath) {
-                    Image(nsImage: logo).resizable().aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: 380, maxHeight: 130, alignment: .bottomLeading)
-                        .shadow(color: .black.opacity(0.6), radius: 12)
-                } else {
-                    Text(game.name).font(.system(size: 42, weight: .heavy)).foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.6), radius: 10)
-                }
-                Text([game.lastPlayedText, game.playtimeText, game.sizeText, lib.runStats[game.id]?.text].compactMap { $0 }.joined(separator: "  ·  "))
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.7))
-
-                HStack(spacing: 10) {
-                    PlayControl(game: game)
-                        .keyboardShortcut(.defaultAction)
-                    Button { lib.settingsGame = game } label: { Image(systemName: "slider.horizontal.3") }
-                        .buttonStyle(IconButtonStyle())
-                        .help("Game Settings")
-                    Menu {
-                        Button("Game Settings…") { lib.settingsGame = game }
-                        Divider()
-                        Button("Play and Record Performance") { lib.play(game, record: true) }
-                            .disabled(!lib.canPlay(game))
-                        Button("Performance History…") { lib.selectedID = game.id; openWindow(id: "performance") }
-                        Button("Play Sessions…") { lib.selectedID = game.id; openWindow(id: "sessions") }
-                        Button("Save Backups…") { lib.selectedID = game.id; openWindow(id: "saves") }
-                        Button("Snapshots…") { openWindow(id: "snapshots") }
-                        Divider()
-                        Button("Add Launcher to Desktop") { lib.makeLauncher(game) }
-                        Button("Show Game Files in Finder") {
-                            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath)
-                        }
-                        if game.isEpic {
-                            Button("Manage in Epic Games…") { lib.showEpic = true }
-                        } else {
-                            Button("Open Store Page") {
-                                NSWorkspace.shared.open(URL(string: "https://store.steampowered.com/app/\(game.id)/")!)
-                            }
-                        }
-                        Divider()
-                        Button("Show Launcher Log") { NSWorkspace.shared.open(URL(fileURLWithPath: launcherLog)) }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .menuStyle(.button).menuIndicator(.hidden)
-                    .buttonStyle(IconButtonStyle())
-                    .fixedSize()
-                    .help("More")
-                }
-                if let v = lib.verdicts[game.id], v.blocked {
-                    Text(v.reason + " Play is turned off; nothing is worked around.")
-                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
-                        .frame(maxWidth: 560, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if lib.phase(game) == .launching, let note = lib.launches[game.id]?.note {
-                    Text(note)
-                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
-                } else if lib.phase(game) == .failed {
-                    Text(lib.launches[game.id]?.note ?? (game.isEpic
-                        ? "The game didn't start. Show Launcher Log (in More) has the details; then try again."
-                        : "The game didn't start. Open Steam to check for an update or prompt, then try again."))
-                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
-                }
-            }
-            .padding(.horizontal, 40).padding(.bottom, 28)
-        }
-        .frame(height: heroHeight)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-struct HeroBackdrop: View {
-    let game: Game
-    let top: CGFloat
-    let bottom: CGFloat
-
-    var body: some View {
-        ZStack {
-            if let img = ImageCache.shared.image(game.heroPath ?? game.headerPath) {
-                Color.clear
-                    .overlay { Image(nsImage: img).resizable().scaledToFill().scaleEffect(1.12, anchor: .bottom) }
-                    .clipped()
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.0),
-                                                 .init(color: .black, location: 0.5),
-                                                 .init(color: .clear, location: 1.0)],
-                                         startPoint: .top, endPoint: .bottom))
-            } else {
-                LinearGradient(colors: [Theme.accent.opacity(0.4), Theme.bg], startPoint: .top, endPoint: .bottom)
-            }
-            LinearGradient(colors: [Color.black.opacity(0.55), .clear], startPoint: .leading, endPoint: .trailing)
-            LinearGradient(stops: [.init(color: .clear, location: 0.0),
-                                   .init(color: Theme.bg.opacity(0.35), location: 0.45),
-                                   .init(color: Theme.bg.opacity(0.85), location: 0.82),
-                                   .init(color: Theme.bg, location: 0.97)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: max(0, bottom - top))
-        .clipped()
-        .offset(y: top)
-        .allowsHitTesting(false)
-    }
-}
-
-struct ContentTopKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-final class ScrollState: ObservableObject {
-    @Published var contentTop: CGFloat = 0
-    private var rest: CGFloat?
-    func update(_ y: CGFloat) {
-        if rest == nil { rest = y }
-        if abs(y - contentTop) > 0.25 { contentTop = y }
-    }
-    var backdropTop: CGFloat { min(0, contentTop - (rest ?? contentTop)) }
-    var backdropBottom: CGFloat { contentTop + heroHeight }
-}
-
-struct GameCard: View {
-    let game: Game
-    @EnvironmentObject var lib: Library
-    @StateObject private var hover = Flag()
-
-    var selected: Bool { lib.featured?.id == game.id }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ZStack {
-                cover
-                if hover.on && game.isReady && lib.phase(game) == nil && !lib.isBlocked(game) {
-                    Color.black.opacity(0.3)
-                    Button { lib.play(game) } label: {
-                        Image(systemName: "play.fill").font(.system(size: 17)).foregroundStyle(.black)
-                            .offset(x: 1)
-                            .frame(width: 46, height: 46).background(Circle().fill(.white))
-                    }
-                    .buttonStyle(.plain)
-                    .transition(.opacity)
-                }
-            }
-            .overlay(alignment: .topTrailing) { badge.padding(8) }
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .padding(selected ? 3 : 0)
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(.white.opacity(selected ? 0.9 : 0), lineWidth: 2))
-            .animation(.easeOut(duration: 0.15), value: hover.on)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(game.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                Text([game.playtimeText, game.sizeText].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
-            }
-        }
-        .contentShape(Rectangle())
-        .onHover { hover.on = $0 }
-        .onTapGesture(count: 2) { lib.play(game) }
-        .onTapGesture { withAnimation(.easeInOut(duration: 0.25)) { lib.selectedID = game.id } }
-        .contextMenu {
-            Button("Play") { lib.play(game) }.disabled(!lib.canPlay(game) || lib.phase(game) != nil)
-            Divider()
-            Button("Show Game Files in Finder") {
-                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath)
-            }
-            if game.isEpic {
-                Button("Manage in Epic Games…") { lib.showEpic = true }
-            } else {
-                Button("Open Store Page") {
-                    NSWorkspace.shared.open(URL(string: "https://store.steampowered.com/app/\(game.id)/")!)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder var cover: some View {
-        Color.clear.aspectRatio(2.0 / 3.0, contentMode: .fit).frame(maxWidth: .infinity).overlay {
-            if let img = ImageCache.shared.image(game.coverPath) {
-                Image(nsImage: img).resizable().scaledToFill()
-            } else {
-                ZStack {
-                    LinearGradient(colors: [Theme.accent.opacity(0.6), Theme.card], startPoint: .top, endPoint: .bottom)
-                    if let img = ImageCache.shared.image(game.headerPath) {
-                        Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
-                    } else {
-                        Text(game.name).font(.title3.bold()).multilineTextAlignment(.center)
-                            .foregroundStyle(.white).padding()
-                    }
-                }
-            }
-        }
-        .clipped()
-    }
-
-    @ViewBuilder var badge: some View {
-        switch lib.phase(game) {
-        case .running:
-            HStack(spacing: 6) { StatusDot(); Text("Playing") }
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.black.opacity(0.7)))
-        case .startingSteam, .launching:
-            ProgressView().controlSize(.small).padding(6).background(Circle().fill(.black.opacity(0.65)))
-        case .failed:
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                .padding(6).background(Circle().fill(.black.opacity(0.65)))
-        case nil:
-            if game.isReady && lib.isBlocked(game) {
-                Text("Won't run on Mac")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.black.opacity(0.7)))
-                    .help(lib.verdicts[game.id]?.reason ?? "")
-            } else if !game.isReady {
-                Text(game.badgeText)
-                    .font(.caption.weight(.bold)).foregroundStyle(.white)
-                    .padding(.horizontal, 8).padding(.vertical, 4).background(Capsule().fill(.black.opacity(0.65)))
-            }
-        }
-    }
-}
-
-struct StatusBar: View {
-    @EnvironmentObject var lib: Library
-    @EnvironmentObject var updates: UpdateModel
-    @StateObject private var confirmQuit = Flag()
-
-    var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 7) {
-                if lib.steamStarting != nil && !lib.steamRunning { ProgressView().controlSize(.mini) }
-                else { StatusDot(color: lib.steamRunning ? .green : .white.opacity(0.25)) }
-                Text(lib.steamRunning ? "Steam running" : lib.steamStarting != nil ? "Starting Steam…" : "Steam off")
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            if lib.recordingAppID != nil {
-                HStack(spacing: 6) { Circle().fill(Color.red).frame(width: 7, height: 7); Text("Recording performance") }
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            if lib.keyboardHint {
-                Text("If keys don't respond in game, press ⌘Tab away and back once.")
-                    .foregroundStyle(.white.opacity(0.4)).lineLimit(1).truncationMode(.tail)
-            }
-            if let problem = cfg.problems.first, !cfg.wrapper.isEmpty {
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cfg.configPath)])
-                } label: {
-                    Label("Config: \(problem)", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.yellow).lineLimit(1).truncationMode(.tail)
-                }
-                .buttonStyle(.plain)
-                .help(cfg.problems.joined(separator: "\n") + "\n\nClick to show \(tildePath(cfg.configPath)) in Finder.")
-            }
-            Spacer(minLength: 8)
-            if let v = updates.latest {
-                Button("Update to \(v)…") { updates.showSheet = true }
-                    .buttonStyle(FooterButtonStyle())
-                    .help("A newer version of \(cfg.libraryName) is out")
-            }
-            Button("Epic Games…") { lib.showEpic = true }
-                .buttonStyle(FooterButtonStyle())
-                .help("Sign in to Epic, and install or update your Epic Games Store games")
-            Button("Open Steam") { lib.openSteam() }
-                .buttonStyle(FooterButtonStyle())
-                .help("Open Windows Steam to install, update or manage games")
-                .disabled(lib.steamStarting != nil)
-            Button("Quit All…") { confirmQuit.on = true }
-                .buttonStyle(FooterButtonStyle())
-                .help("Force-quit Steam, any running game, and Wine")
-                .disabled(!lib.canQuitAll)
-        }
-        .font(.system(size: 12))
-        .padding(.horizontal, 20).frame(height: 34)
-        .background(Theme.bg)
-        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.06)).frame(height: 1) }
-        .confirmationDialog("Quit Steam and Wine?", isPresented: $confirmQuit.on) {
-            Button("Quit Everything", role: .destructive) { lib.quitAll() }
-        } message: {
-            Text((lib.running.isEmpty ? "Steam and every Windows program in Wine will be closed."
-                  : "A game is running. Unsaved progress will be lost. Quitting from inside the game is safer.")
-                 + (lib.recordingAppID != nil ? " The performance recording stops and is saved." : "")
-                 + (lib.epicInstalled ? " The Epic Games Launcher closes too, if it is open." : ""))
-        }
-    }
-}
-
 struct ContentView: View {
     @EnvironmentObject var lib: Library
     @EnvironmentObject var updates: UpdateModel
-    @StateObject private var scroll = ScrollState()
+    @StateObject private var nav = Nav()
     @StateObject private var epic = EpicStore()
     let tick = Timer.publish(every: 2.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                Theme.bg
-                if let g = lib.featured {
-                    HeroBackdrop(game: g, top: scroll.backdropTop, bottom: scroll.backdropBottom)
-                        .id(g.id).transition(.opacity)
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let g = lib.featured {
-                            HeroView(game: g).id(g.id).transition(.opacity)
-                            HStack(alignment: .firstTextBaseline) {
-                                Text("Library").font(.title2.bold()).foregroundStyle(.white)
-                                Text("\(lib.games.count) game\(lib.games.count == 1 ? "" : "s")")
-                                    .foregroundStyle(.white.opacity(0.5))
-                            }
-                            .padding(.horizontal, 40).padding(.top, 8)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 220), spacing: 26)],
-                                      alignment: .leading, spacing: 30) {
-                                ForEach(lib.games) { GameCard(game: $0) }
-                            }
-                            .padding(.horizontal, 40).padding(.top, 16).padding(.bottom, 32)
-                        } else {
-                            empty
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(GeometryReader { geo in
-                        Color.clear.preference(key: ContentTopKey.self, value: geo.frame(in: .named("root")).minY)
-                    })
-                }
-                .scrollIndicators(.never)
+        Group {
+            if cfg.wrapper.isEmpty || cfg.needsDeveloperTools {
+                ScrollView { SetupView().padding(.top, 60) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.bg.ignoresSafeArea())
+                    .preferredColorScheme(.dark)
+            } else {
+                LibraryShell(nav: nav)
             }
-            .coordinateSpace(name: "root")
-            .ignoresSafeArea(edges: .top)
-            .onPreferenceChange(ContentTopKey.self) { scroll.update($0) }
-            StatusBar()
-                .sheet(isPresented: $lib.showEpic) {
-                    EpicSheet(store: epic) { lib.showEpic = false }.environmentObject(lib)
-                }
         }
-        .background(Theme.bg.ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        .frame(minWidth: 760, minHeight: 600)
+        .frame(minWidth: 960, minHeight: 640)
         .onAppear { lib.refresh(); if !cfg.wrapper.isEmpty { updates.checkIfDue() } }
         .onReceive(tick) { _ in lib.refresh() }
+        .sheet(isPresented: $lib.showEpic) { EpicSheet(store: epic) { lib.showEpic = false }.environmentObject(lib) }
         .sheet(isPresented: $updates.showSheet) { UpdateSheet(model: updates) { updates.showSheet = false } }
         .sheet(isPresented: $lib.showReport) { ReportSheet(gameID: lib.featured?.id) { lib.showReport = false } }
         .sheet(item: $lib.settingsGame) { g in
             GameSettingsSheet(game: g, isRunning: lib.running.contains(g.id), steamRunning: lib.steamRunning) {
                 lib.settingsGame = nil
             }
-        }
-    }
-
-    @ViewBuilder var empty: some View {
-        if cfg.wrapper.isEmpty || cfg.needsDeveloperTools {
-            SetupView()
-        } else {
-            VStack(spacing: 14) {
-                Image(systemName: "gamecontroller").font(.system(size: 56)).foregroundStyle(.white.opacity(0.4))
-                Text("No games installed yet").font(.title2.bold()).foregroundStyle(.white)
-                Text("Install a game from Steam or Epic Games, and it will show up here.").foregroundStyle(.white.opacity(0.6))
-                HStack(spacing: 10) {
-                    Button("Open Steam") { lib.openSteam() }.buttonStyle(PrimaryButtonStyle())
-                    Button { lib.showEpic = true } label: { Text("Epic Games…").modifier(ChipStyle()) }.buttonStyle(.plain)
-                }
-                .padding(.top, 6)
-            }
-            .frame(maxWidth: .infinity).padding(.top, 180)
         }
     }
 }
@@ -1069,7 +724,7 @@ struct GameLibraryApp: App {
                 .onAppear(perform: snapshotIfRequested)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1040, height: 760)
+        .defaultSize(width: 1240, height: 820)
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Library") {

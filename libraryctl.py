@@ -3,6 +3,7 @@ USAGE = """\
 libraryctl.py compat ID [--refresh]   JSON: anti-cheat and community-profile info for a Steam appid or epic-<AppName>
 libraryctl.py search TEXT            JSON: Steam store results, each with its anti-cheat verdict
 libraryctl.py owned                  JSON: Steam games on your account that aren't installed here
+libraryctl.py epic-verdicts          JSON: anti-cheat verdict for each game in your Epic library, by AppName
 libraryctl.py community ID           JSON: the shared profile for a game, if the project has one
 libraryctl.py use-community ID       save the shared profile as this game's profile (the old one is backed up)
 libraryctl.py run ID SECONDS [--no-start]   record how long a launch ran (steam.sh calls this)
@@ -388,6 +389,19 @@ def cmd_owned():
     print(json.dumps({'games': games, 'pending': pending}))
 
 
+def cmd_epic_verdicts():
+    lib = read_json(os.path.join(CFG['epic'], 'library.json'), {}) or {}
+    _, epic, names, err = anticheat_db()
+    out = {}
+    for g in lib.get('games', []):
+        app = g.get('app')
+        if not app:
+            continue
+        ns = epic_namespace(app)
+        out[app] = verdict_for((epic.get(ns) if ns else None) or names.get(norm(g.get('title'))))
+    print(json.dumps({'games': out, **({'offline': err} if err else {})}))
+
+
 def cmd_use_community(gid):
     shared, err = community(gid, refresh=True)
     if not shared:
@@ -417,6 +431,8 @@ def main(argv):
         return cmd_owned()
     if cmd == 'stats-all':
         return cmd_stats_all()
+    if cmd == 'epic-verdicts':
+        return cmd_epic_verdicts()
     if len(argv) < 3:
         die(USAGE.strip())
     if cmd == 'search':

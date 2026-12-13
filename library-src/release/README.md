@@ -4,9 +4,17 @@ A free, native macOS front end for playing Windows games from Steam and the Epic
 
 It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads Wine (with D3DMetal) from Sikarugir and Steam from Valve; you bring your own legitimately bought games. Game Library launches them with per-game settings and fixes.
 
+![Game Library home](docs/images/home.png)
+
+<p>
+  <img src="docs/images/recently-played.png" alt="Library with compatibility badges" width="49%">
+  <img src="docs/images/settings.jpg" alt="Per-game settings" width="49%">
+</p>
+
 ## What it does
 
-- **One library** for your Steam and Epic games, with Play buttons, play time and cover art.
+- **One library** for your Steam and Epic games, with play time and cover art. On macOS 26 and later it uses the system's Liquid Glass look: a glass sidebar, a full-width artwork header for the selected game with Play, settings and more, a Continue Playing row and your whole library below. Each game shows whether it Works, Won't Run or hasn't been checked yet, based on your own runs and the anti-cheat list. Older macOS versions get the same layout without the glass.
+- **Everything in one window**: Search, Get Games, Downloads, Play Sessions, Save Backups, Storage, Snapshots, Wine Engine and Controller are pages in the sidebar. Downloads lists the Steam and Epic games you own but haven't installed, each labeled by whether anti-cheat will get in the way.
 - **Per-game profiles** (`profiles/`): graphics layer (D3DMetal, DXVK or DXMT), frame rate cap, ray tracing on/off, DLSS through MetalFX, Wine registry fixes and game config edits applied at every launch. Profiles for unknown games are created automatically by scanning the game's files (`gamescan.py`).
 - **Epic Games** through [Legendary](https://github.com/legendary-gl/legendary) (downloaded when you first need it, checksum checked, run as a separate program). You sign in on Epic's own page and paste the code into the app; it is passed to Legendary and never stored by Game Library.
 - **Performance overlay**: fps, frame time, CPU and GPU use, chip and battery temperature and thermal state, drawn over the game window only. Turn it on, move it and resize it in each game's settings.
@@ -36,6 +44,17 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 - **Updates**: checks this repository's releases once a day; the DMG app can download, verify and install the new version itself. It also tells you when Sikarugir publishes a newer Wine engine, but doesn't install it, because newer engines can break games.
 - **Report a Problem** (Help menu): makes a report with your settings and recent logs, with your name, Mac name, account names, IDs and sign-in tokens taken out, and opens a new GitHub issue for you to paste it into.
 - **Desktop launchers** for single games.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Downloads](docs/images/downloads.png) | ![Storage](docs/images/storage.png) |
+| **Downloads**: games on your Steam and Epic accounts, labeled by whether they'll run | **Storage**: what each game and part of the setup uses |
+| ![Snapshots](docs/images/snapshots.png) | ![Wine Engine](docs/images/wine-engine.png) |
+| **Snapshots**: a rollback point before every change | **Wine Engine**: try a newer Wine, switch back anytime |
+| ![Epic Games](docs/images/epic.png) | |
+| **Epic Games**: Epic titles next to your Steam ones | |
 
 ## Install (DMG)
 

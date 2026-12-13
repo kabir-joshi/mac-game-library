@@ -849,8 +849,11 @@ final class UpdateModel: ObservableObject {
 
     var available: Bool { latest != nil }
 
+    private var checkedThisLaunch = false
+
     func checkIfDue() {
-        guard !cfg.repo.isEmpty, Date().timeIntervalSince1970 - lastCheck > 86400 else { return }
+        guard !cfg.repo.isEmpty, !checkedThisLaunch else { return }
+        checkedThisLaunch = true
         check(manual: false)
     }
 

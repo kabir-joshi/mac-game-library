@@ -4,6 +4,10 @@ A free, native macOS front end for playing Windows games from Steam and the Epic
 
 It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads Wine (with D3DMetal) from Sikarugir and Steam from Valve; you bring your own legitimately bought games. Game Library launches them with per-game settings and fixes.
 
+![F1 23 running on an M5 MacBook Pro at 61 fps, with the performance overlay](docs/images/ingame-f1-23.jpg)
+
+*F1 23 at Silverstone on a 14" M5 MacBook Pro, with Game Library's performance overlay (top right).*
+
 ![Game Library home](docs/images/home.png)
 
 <p>

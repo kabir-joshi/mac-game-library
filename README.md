@@ -4,6 +4,13 @@ A free, native macOS front end for playing Windows games from Steam and the Epic
 
 It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads Wine (with D3DMetal) from Sikarugir and Steam from Valve; you bring your own legitimately bought games. Game Library launches them with per-game settings and fixes.
 
+![Game Library main window](docs/images/library.png)
+
+<p>
+  <img src="docs/images/settings.png" alt="Per-game settings" width="49%">
+  <img src="docs/images/play-sessions.png" alt="Play sessions with fps and temperature" width="49%">
+</p>
+
 ## What it does
 
 - **One library** for your Steam and Epic games, with Play buttons, play time and cover art.
@@ -36,6 +43,17 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 - **Updates**: checks this repository's releases once a day; the DMG app can download, verify and install the new version itself. It also tells you when Sikarugir publishes a newer Wine engine, but doesn't install it, because newer engines can break games.
 - **Report a Problem** (Help menu): makes a report with your settings and recent logs, with your name, Mac name, account names, IDs and sign-in tokens taken out, and opens a new GitHub issue for you to paste it into.
 - **Desktop launchers** for single games.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Get Games](docs/images/get-games.png) | ![Wine Engine](docs/images/wine-engine.png) |
+| **Get Games**: install from your Steam account, with anti-cheat labels | **Wine Engine**: try a newer Wine, switch back anytime |
+| ![Snapshots](docs/images/snapshots.png) | ![Disk Space](docs/images/disk-space.png) |
+| **Snapshots**: a rollback point before every change | **Disk Space**: what each game and part of the setup uses |
+| ![Save Backups](docs/images/save-backups.png) | |
+| **Save Backups**: saves copied before each launch | |
 
 ## Install (DMG)
 

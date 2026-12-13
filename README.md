@@ -8,6 +8,14 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 
 *F1 23 at Silverstone on a 14" M5 MacBook Pro, with Game Library's performance overlay (top right).*
 
+<p>
+  <img src="docs/images/f1m24-monaco.jpg" alt="F1 Manager 2024, Monaco" width="32%">
+  <img src="docs/images/f1m24-onboard.jpg" alt="F1 Manager 2024 onboard in qualifying" width="32%">
+  <img src="docs/images/f1m24-map.jpg" alt="F1 Manager 2024 3D track map at 60 fps" width="32%">
+</p>
+
+*F1 Manager 2024 (Epic Games Store), with mods, at Monaco.*
+
 ![Game Library home](docs/images/home.png)
 
 <p>

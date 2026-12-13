@@ -15,6 +15,7 @@ TARGET=(-O -parse-as-library -swift-version 5 -target arm64-apple-macos14.0)
 swiftc $TARGET "$SRC/GameLibrary.swift" "$SRC/GameSettings.swift" "$SRC/PerformanceView.swift" "$SRC/SnapshotsView.swift" \
   "$SRC/FocusHandoff.swift" "$SRC/EpicView.swift" "$SRC/Setup.swift" "$SRC/Extras.swift" "$SRC/Tools.swift" "$SRC/Config.swift" -o "$OUT/GameLibrary"
 swiftc $TARGET "$SRC/PerfOverlay.swift" "$SRC/FocusHandoff.swift" "$SRC/Config.swift" -o "$OUT/PerfOverlay"
+swiftc $TARGET "$SRC/PlayLauncher.swift" "$SRC/FocusHandoff.swift" "$SRC/Config.swift" -o "$OUT/PlayLauncher"
 swiftc -O "$SRC/make-icon.swift" -o "$OUT/make-icon"
 "$OUT/make-icon" "$OUT/icon1024.png"
 mkdir "$OUT/AppIcon.iconset"
@@ -61,6 +62,13 @@ plist "$HELPER/Contents/Info.plist" CFBundleName "Performance Overlay" CFBundleI
   CFBundleExecutable PerfOverlay CFBundleShortVersionString "$VERSION" CFBundleVersion "$VERSION"
 plutil -replace LSUIElement -bool true "$HELPER/Contents/Info.plist"
 codesign --force -s - "$HELPER"
+TPL="$APP/Contents/Helpers/Play Launcher.app"
+mkdir -p "$TPL/Contents/MacOS" "$TPL/Contents/Resources"
+cp "$OUT/PlayLauncher" "$TPL/Contents/MacOS/PlayLauncher"
+cp "$OUT/AppIcon.icns" "$TPL/Contents/Resources/AppIcon.icns"
+plist "$TPL/Contents/Info.plist" CFBundleName "Play Launcher" CFBundleDisplayName "Play Launcher" CFBundleIdentifier "$BID.launcher" \
+  CFBundleExecutable PlayLauncher CFBundleShortVersionString "$VERSION" CFBundleVersion "$VERSION"
+codesign --force -s - "$TPL"
 codesign --force --deep -s - "$APP"
 codesign --verify --deep --strict "$APP"
 

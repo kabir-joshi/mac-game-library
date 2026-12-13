@@ -77,6 +77,15 @@ if (( ! $#ONE )); then
     CFBundleIdentifier "$CFG_LIBRARY_BUNDLE_ID.overlay" CFBundleExecutable PerfOverlay GameLibraryScripts "$TOOLS"
   plutil -replace LSUIElement -bool true "$HELPER/Contents/Info.plist"
   codesign --force -s - "$HELPER"
+  swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos14.0 \
+    "$SRC/PlayLauncher.swift" "$SRC/FocusHandoff.swift" "$SRC/Config.swift" -o "$OUT/PlayLauncher"
+  TPL="$APP/Contents/Helpers/Play Launcher.app"
+  mkdir -p "$TPL/Contents/MacOS" "$TPL/Contents/Resources"
+  cp "$OUT/PlayLauncher" "$TPL/Contents/MacOS/PlayLauncher"
+  cp "$OUT/AppIcon.icns" "$TPL/Contents/Resources/AppIcon.icns"
+  write_plist "$TPL/Contents/Info.plist" CFBundleName "Play Launcher" CFBundleDisplayName "Play Launcher" \
+    CFBundleIdentifier "$CFG_LIBRARY_BUNDLE_ID.launcher" CFBundleExecutable PlayLauncher
+  codesign --force -s - "$TPL"
   codesign --force --deep -s - "$APP"
   if [[ ! -e "$DEST" ]] || [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$DEST/Contents/Info.plist" 2>/dev/null)" == "$CFG_LIBRARY_BUNDLE_ID" ]]; then
     mkdir -p "$CFG_LIBRARY_FOLDER"

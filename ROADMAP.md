@@ -1,6 +1,6 @@
 # Game Library Roadmap
 
-Current release: 1.4.0
+Current release: 1.5.0
 
 ## 1.2.4 - Verify what is already shipped
 - Done: clean install of the DMG on an empty account, F1 23 run recorded, Works mark.
@@ -18,16 +18,19 @@ Current release: 1.4.0
 - Save backups to iCloud: optional copy of each new backup to your own iCloud Drive. Tested against a temporary folder, not yet against real iCloud Drive.
 - Disk space view: what each game and each Game Library folder uses, with a Show button.
 
-## 1.5.0 - Performance and library
-- **Benchmark button.** Run a fixed scene, log average FPS, compare settings side by side.
-- **Battery mode.** Swap to a lower profile with a frame cap when unplugged. The `battery` config already exists, so this is mostly wiring.
-- **Auto-import.** Scan Steam and Epic installs and add every owned game with a starter profile. Never touches logins.
-- **Per-game launcher app.** Create a real `.app` in Launchpad or the Dock for each game.
+## 1.5.0 - Performance and library (released)
+- Compared by settings: sessions are grouped by the settings they ran with and compared by average fps and 5% low. A true fixed-scene benchmark is not possible for arbitrary games, so this compares your real sessions.
+- Battery Mode: on battery, the frame cap plus (per game) ray tracing and MetalFX off for that launch. The saved settings are not changed. Tested by simulating battery and plugged-in launches; not yet seen on a real unplug.
+- Add Launcher to Desktop: a one-click app per game, available in installs from the download as well.
+- Auto-import: installed Steam and Epic games already appear in the library with a starter profile, and Get Games lists owned games that are not installed. Games in a second Steam library folder are not found yet.
 
 ## 1.6.0 - Sharing and mods
 - **Share profile.** Export a profile as JSON with paths and personal data stripped. One-click import. Repo hosts a known-good list, starting with F1 23 (DXR and MetalFX off).
 - **Mod toggle.** On/off for UE4SS and similar, per game, with a backup before enabling. Single-player games without anti-cheat only. Uses the per-exe override.
 - **Controller check.** Detect a connected controller and warn if the game will not see it.
+
+## Later
+- Find games in extra Steam library folders (for example on another drive).
 
 ## Engineering, any release
 - Automated tests for gamecfg, libraryctl and profilectl, which hold all the logic.

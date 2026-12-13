@@ -18,6 +18,7 @@
     "thermalGuard": true,
     "autoTune": false,
     "batteryCap": 0,
+    "batteryLite": true,
     "saveBackups": 5,
     "autoRescue": true
   },
@@ -37,6 +38,7 @@
     "thermalGuard": "none",
     "autoTune": "none",
     "batteryCap": "both",
+    "batteryLite": "none",
     "saveBackups": "none",
     "autoRescue": "none"
   }

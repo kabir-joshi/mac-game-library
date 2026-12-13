@@ -313,6 +313,23 @@ final class Library: ObservableObject {
                         logs: offsets.mapValues { Shell.readLog(from: $0) }, recording: activeRecordingAppID())
     }
 
+    func makeLauncher(_ g: Game) {
+        let id = g.id, name = g.name
+        Task.detached(priority: .userInitiated) {
+            let (j, e) = pyJSON("launcherctl.py", ["create", id])
+            await MainActor.run {
+                if let path = j?["path"] as? String {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                } else {
+                    let a = NSAlert()
+                    a.messageText = "Couldn't add a launcher for \(name)"
+                    a.informativeText = e ?? "Something went wrong."
+                    a.runModal()
+                }
+            }
+        }
+    }
+
     func explain(_ id: String) {
         Task.detached(priority: .utility) {
             let (j, _) = pyJSON("libraryctl.py", ["explain", id])
@@ -678,6 +695,7 @@ struct HeroView: View {
                         Button("Save Backups…") { lib.selectedID = game.id; openWindow(id: "saves") }
                         Button("Snapshots…") { openWindow(id: "snapshots") }
                         Divider()
+                        Button("Add Launcher to Desktop") { lib.makeLauncher(game) }
                         Button("Show Game Files in Finder") {
                             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: game.installPath)
                         }
@@ -1080,7 +1098,7 @@ struct GameLibraryApp: App {
                 WindowMenuItem(title: "Wine Engine…", id: "engine", key: nil)
                 WindowMenuItem(title: "Disk Space…", id: "disk", key: nil)
                 Divider()
-                Toggle("Battery Frame Rate Cap", isOn: batteryCap.binding)
+                Toggle("Battery Mode (frame cap, lighter graphics)", isOn: batteryCap.binding)
                 Toggle("Copy Save Backups to iCloud Drive", isOn: icloud.binding)
                 Toggle("Show in Menu Bar", isOn: prefs.menuBarBinding)
                 Button("Show Launcher Log") { NSWorkspace.shared.open(URL(fileURLWithPath: launcherLog)) }

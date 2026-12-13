@@ -80,9 +80,27 @@ struct PlaySession: Identifiable {
     }
 }
 
+struct SettingsGroup: Identifiable {
+    let id = UUID()
+    let label: String
+    let sessions: Int
+    let fps: Double?
+    let p5: Double?
+    let vsBest: Double?
+    let minutes: Int
+
+    init(_ j: [String: Any]) {
+        label = j["label"] as? String ?? ""
+        sessions = Int(num(j["sessions"]) ?? 0)
+        fps = num(j["fps"]); p5 = num(j["p5"]); vsBest = num(j["vsBest"])
+        minutes = Int(num(j["minutes"]) ?? 0)
+    }
+}
+
 @MainActor
 final class SessionStore: ObservableObject {
     @Published var sessions: [PlaySession] = []
+    @Published var groups: [SettingsGroup] = []
     @Published var guardText = ""
     @Published var tuneText = ""
     @Published var batteryText = ""
@@ -101,6 +119,7 @@ final class SessionStore: ObservableObject {
                 self.error = e
                 guard let j else { return }
                 self.sessions = (j["sessions"] as? [[String: Any]] ?? []).map(PlaySession.init)
+                self.groups = (j["settings"] as? [[String: Any]] ?? []).map(SettingsGroup.init)
                 if !(j["thermalGuard"] as? Bool ?? true) {
                     self.guardText = "Thermal guard is off for this game."
                 } else if let g = j["guard"] as? [String: Any], let r = g["reason"] as? String {
@@ -159,6 +178,10 @@ struct SessionsWindow: View {
                 chart.padding(20).frame(height: 230)
                 Divider()
                 table
+                if store.groups.count > 1 {
+                    Divider()
+                    comparison
+                }
             }
             Divider()
             VStack(alignment: .leading, spacing: 3) {
@@ -176,6 +199,28 @@ struct SessionsWindow: View {
         .preferredColorScheme(.dark)
         .onChange(of: store.gameID) { _, id in store.load(id) }
         .onAppear { store.load(store.gameID) }
+    }
+
+    private var comparison: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Compared by settings").font(.subheadline.weight(.semibold))
+            ForEach(store.groups) { g in
+                HStack(spacing: 12) {
+                    Text(g.label).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Text("\(g.sessions) \(g.sessions == 1 ? "session" : "sessions")").foregroundStyle(.secondary)
+                    Text("\(g.fps.map { String(format: "%.0f", $0) } ?? "–") fps").monospacedDigit().frame(width: 64, alignment: .trailing)
+                    Text("\(g.p5.map { String(format: "%.0f", $0) } ?? "–") low").monospacedDigit().foregroundStyle(.secondary)
+                        .frame(width: 64, alignment: .trailing)
+                    Text(g.vsBest.map { $0 == 0 ? "best" : String(format: "%+.0f", $0) } ?? "").monospacedDigit()
+                        .foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+                }
+                .font(.callout)
+            }
+            Text("Sessions of \(Int(cfg.minSessionMinutes)) minutes or more. This is not a fixed benchmark: the scene differs between sessions, so only big gaps mean much.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
     }
 
     private var recent: [PlaySession] { Array(store.sessions.prefix(30).reversed()) }

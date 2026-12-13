@@ -228,6 +228,40 @@ def by_engine(history):
     return out
 
 
+LAYER_NAMES = {'d3dmetal': 'D3DMetal', 'dxvk': 'DXVK', 'dxmt': 'DXMT'}
+
+
+def settings_label(key):
+    layer, dxr, fx, cap, batt = key
+    return ' · '.join([LAYER_NAMES.get(layer, layer or 'unknown layer'),
+                       'ray tracing on' if dxr else 'ray tracing off',
+                       'MetalFX on' if fx else 'MetalFX off',
+                       f'{cap} fps cap' if cap else 'no cap',
+                       'on battery' if batt else 'plugged in'])
+
+
+def by_settings(history):
+    groups = {}
+    for x in history:
+        if not qualifies(x):
+            continue
+        a = x.get('applied') or {}
+        key = (a.get('graphicsLayer') or '', bool(a.get('dxr')), bool(a.get('metalfx')),
+               int(a.get('fpsCap') or 0), bool(a.get('onBattery')))
+        groups.setdefault(key, []).append(x)
+    out = []
+    for key, xs in groups.items():
+        out.append({'label': settings_label(key), 'sessions': len(xs), 'last': xs[0]['start'],
+                    'fps': mean([(x.get('fps') or {}).get('avg') for x in xs]),
+                    'p5': mean([(x.get('fps') or {}).get('p5') for x in xs]),
+                    'minutes': round(sum(x.get('seconds', 0) for x in xs) / len(xs) / 60)})
+    out.sort(key=lambda g: (g['fps'] or 0), reverse=True)
+    best = out[0]['fps'] if out and out[0]['fps'] else None
+    for g in out:
+        g['vsBest'] = round((g['fps'] or 0) - best, 1) if best is not None else None
+    return out
+
+
 def summary(appid):
     history = sessions(appid)
     ladder = steps(refresh_rate())
@@ -241,7 +275,7 @@ def summary(appid):
             'guard': {'fpsCap': g[0], 'reason': g[1]} if g else None,
             'autoTune': bool(settings.get('autoTune')), 'tune': tune,
             'hotChipC': SMART['hotChipC'], 'minSessionMinutes': SMART['minSessionMinutes'],
-            'battery': battery_rate(history), 'engines': by_engine(history),
+            'battery': battery_rate(history), 'engines': by_engine(history), 'settings': by_settings(history),
             'batteryCap': int(settings.get('batteryCap') or 0),
             'batteryCapEnabled': bool((CFG.get('battery') or {}).get('capEnabled'))}
 

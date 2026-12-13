@@ -123,6 +123,10 @@ GENERIC_SETTINGS = [
      'help': 'Used instead of the normal cap when the game starts on battery, if it is lower. Only applies when '
              'Battery Frame Rate Cap is turned on in the Library menu (off by default). '
              'It is set at launch, so unplugging mid-game applies from the next launch.'},
+    {'key': 'batteryLite', 'label': 'Lighter graphics on battery', 'type': 'bool', 'group': 'smart',
+     'help': 'When Battery Mode is on in the Library menu and the game starts on battery, ray tracing and MetalFX are '
+             'turned off for that launch. Your saved settings are not changed. It is set at launch, so unplugging '
+             'mid-game applies from the next launch.'},
     {'key': 'saveBackups', 'label': 'Back up saves before each launch', 'type': 'choice', 'group': 'smart',
      'options': [[0, 'Off'], [3, 'Keep 3'], [5, 'Keep 5'], [10, 'Keep 10']],
      'help': 'Copies the game\'s save folder before every launch. Unchanged files take no extra space.'},
@@ -772,6 +776,10 @@ def main(argv):
             if bcap and on_battery() and (not p['fpsCap'] or bcap < p['fpsCap']):
                 p = {**p, 'fpsCap': bcap, 'source': 'battery',
                      'reason': f'on battery: frame rate capped at {bcap} fps' + (f" ({p['reason']})" if p['reason'] else '')}
+            if battery_cap_enabled() and on_battery() and settings.get('batteryLite', True) \
+                    and (settings.get('dxr') or settings.get('metalfx')):
+                settings = {**settings, 'dxr': False, 'metalfx': False}
+                p = {**p, 'reason': (p['reason'] + '; ' if p['reason'] else '') + 'on battery: ray tracing and MetalFX off'}
             if p['reason']:
                 print(f"# {p['reason']}")
             user_cap = int(settings.get('fpsCap') or 0)

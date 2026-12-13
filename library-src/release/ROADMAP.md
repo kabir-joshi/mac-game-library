@@ -1,6 +1,6 @@
 # Game Library Roadmap
 
-Current release: 1.3.1
+Current release: 1.4.0
 
 ## 1.2.4 - Verify what is already shipped
 - Done: clean install of the DMG on an empty account, F1 23 run recorded, Works mark.
@@ -12,11 +12,11 @@ Current release: 1.3.1
 - Anti-cheat warning: Get Games asks before installing a game that anti-cheat blocks or may block.
 - Metal HUD: per-game toggle for Apple's frame rate and GPU time overlay. Not yet seen on screen in a game.
 
-## 1.4.0 - Know and protect your games
-- **Crash explainer.** Read the Wine log and say in plain words why the game died, with a button for the fix.
-- **Play-time and stats.** Hours played, last played, crash count per game. Builds on logs/runs.
-- **Save backups to iCloud.** Save backups and restore already exist; add an optional copy to the user's own iCloud folder.
-- **Disk space view.** Size of each game, Wine prefix and logs, with a Reveal button.
+## 1.4.0 - Know and protect your games (released)
+- Crash explainer: plain-words reasons on a failed or fast-closing launch (anti-cheat, Denuvo, missing runtimes, Steam never started it, hang not fixed). Tested against simulated cases; not yet seen after a real crash.
+- Run stats: fast closes and fixed hangs counted per game. Play time, last played and size were already on the game page.
+- Save backups to iCloud: optional copy of each new backup to your own iCloud Drive. Tested against a temporary folder, not yet against real iCloud Drive.
+- Disk space view: what each game and each Game Library folder uses, with a Show button.
 
 ## 1.5.0 - Performance and library
 - **Benchmark button.** Run a fixed scene, log average FPS, compare settings side by side.

@@ -976,3 +976,106 @@ struct MenuBarContent: View {
         Button("Quit Steam and Games") { lib.quitAll() }.disabled(!lib.canQuitAll)
     }
 }
+
+
+struct DiskItem: Identifiable, Equatable {
+    let id: String
+    let group: String
+    let label: String
+    let detail: String
+    let path: String
+    let bytes: Int64
+    let shared: Bool
+}
+
+@MainActor
+final class DiskModel: ObservableObject {
+    @Published var items: [DiskItem] = []
+    @Published var total: Int64 = 0
+    @Published var free: Int64 = 0
+    @Published var note = ""
+    @Published var loading = false
+    @Published var error: String?
+
+    var groups: [String] { items.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } } }
+    func rows(_ g: String) -> [DiskItem] { items.filter { $0.group == g }.sorted { $0.bytes > $1.bytes } }
+    func size(_ b: Int64) -> String { ByteCountFormatter.string(fromByteCount: b, countStyle: .file) }
+
+    func load() {
+        guard !loading else { return }
+        loading = true
+        error = nil
+        Task.detached {
+            let (j, e) = pyJSON("diskctl.py", ["usage"])
+            await MainActor.run {
+                self.loading = false
+                self.error = e
+                guard let j else { return }
+                self.items = (j["items"] as? [[String: Any]] ?? []).map {
+                    DiskItem(id: $0["id"] as? String ?? UUID().uuidString, group: $0["group"] as? String ?? "",
+                             label: $0["label"] as? String ?? "", detail: $0["detail"] as? String ?? "",
+                             path: $0["path"] as? String ?? "", bytes: Int64(num($0["bytes"]) ?? 0),
+                             shared: $0["shared"] as? Bool ?? false)
+                }
+                self.total = Int64(num(j["total"]) ?? 0)
+                self.free = Int64(num(j["free"]) ?? 0)
+                self.note = j["note"] as? String ?? ""
+            }
+        }
+    }
+}
+
+struct DiskWindow: View {
+    @StateObject private var model = DiskModel()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Disk space").font(.headline)
+                    Text(model.loading && model.items.isEmpty ? "Measuring…"
+                         : "Game Library and your games use \(model.size(model.total)). \(model.size(model.free)) is free on this Mac.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                Button("Measure Again") { model.load() }.disabled(model.loading)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            Divider()
+            List {
+                ForEach(model.groups, id: \.self) { g in
+                    Section(g) {
+                        ForEach(model.rows(g)) { item in
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.label)
+                                    if !item.detail.isEmpty {
+                                        Text(item.detail).font(.caption).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+                                Spacer(minLength: 8)
+                                Text((item.shared ? "up to " : "") + model.size(item.bytes)).monospacedDigit()
+                                Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)]) }
+                                    .buttonStyle(.link)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+            if let e = model.error {
+                Divider()
+                Text(e).font(.callout).foregroundStyle(.red).padding(.horizontal, 20).padding(.vertical, 8)
+            } else if !model.note.isEmpty {
+                Divider()
+                Text(model.note).font(.caption).foregroundStyle(.secondary)
+                    .padding(.horizontal, 20).padding(.vertical, 10).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(minWidth: 560, minHeight: 480)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .preferredColorScheme(.dark)
+        .onAppear { model.load() }
+    }
+}

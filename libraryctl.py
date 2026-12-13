@@ -7,6 +7,10 @@ libraryctl.py community ID           JSON: the shared profile for a game, if the
 libraryctl.py use-community ID       save the shared profile as this game's profile (the old one is backed up)
 libraryctl.py run ID SECONDS [--no-start]   record how long a launch ran (steam.sh calls this)
 libraryctl.py last-run ID           JSON: the last recorded launch of a game
+libraryctl.py stats ID              JSON: launches, quick closes, rescues and minutes played through Game Library
+libraryctl.py stats-all             JSON: the same for every game that has a record
+libraryctl.py count ID KEY          add one to a counter in the game's run record (rescues)
+libraryctl.py explain ID            JSON: plain-words reasons the last launch of a game failed or closed fast
 """
 import glob
 import importlib.util
@@ -168,10 +172,95 @@ def cmd_run(gid, seconds, started):
     now = time.strftime('%Y-%m-%d %H:%M:%S')
     quick = not started or seconds < RUNS['quickExitSeconds']
     d['last'] = {'end': now, 'seconds': seconds, 'started': started, 'quick': quick}
+    d['launches'] = d.get('launches', 0) + 1
+    if started:
+        d['totalSeconds'] = d.get('totalSeconds', 0) + seconds
+    if quick:
+        d['quickCloses'] = d.get('quickCloses', 0) + 1
     if started and seconds >= RUNS['worksMinutes'] * 60:
         d['worked'] = {'date': now[:10], 'minutes': seconds // 60}
     write_json(runs_path(gid), d)
     print(json.dumps(d))
+
+
+COUNTERS = ('rescues',)
+
+
+def cmd_count(gid, key):
+    if key not in COUNTERS:
+        die(f"counter must be one of {', '.join(COUNTERS)}")
+    d = read_json(runs_path(gid), {}) or {}
+    d[key] = d.get(key, 0) + 1
+    write_json(runs_path(gid), d)
+    print(json.dumps({key: d[key]}))
+
+
+def stats_for(d):
+    return {'launches': d.get('launches', 0), 'quickCloses': d.get('quickCloses', 0), 'rescues': d.get('rescues', 0),
+            'minutes': d.get('totalSeconds', 0) // 60, 'lastEnd': (d.get('last') or {}).get('end', ''),
+            'worked': bool(d.get('worked'))}
+
+
+def cmd_stats_all():
+    out = {}
+    folder = os.path.join(CFG['logs'], 'runs')
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith('.json'):
+            out[name[:-5]] = stats_for(read_json(os.path.join(folder, name), {}) or {})
+    print(json.dumps(out))
+
+
+def log_slice(gid, limit=400):
+    try:
+        with open(os.path.join(CFG['logs'], 'launcher.log'), encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()[-4000:]
+    except OSError:
+        return []
+    start = 0
+    for i, line in enumerate(lines):
+        if re.search(rf' play {re.escape(gid)}( |$)', line):
+            start = i
+    return lines[start:][:limit]
+
+
+def names_of(items):
+    return [i.get('name', '') for i in items or [] if isinstance(i, dict) and i.get('name')]
+
+
+def cmd_explain(gid):
+    text = '\n'.join(log_slice(gid))
+    run = (read_json(runs_path(gid), {}) or {}).get('last', {})
+    prof = read_json(os.path.join(CFG['profiles'], f'{gid}.json'), {}) or {}
+    det = prof.get('detected') or {}
+    harmless = set(COMPAT['harmlessAntiCheats'])
+    reasons = []
+    if 'rescue: gave up' in text:
+        reasons.append("The game hung, and the automatic fixes (ray tracing and MetalFX off, then Metal 3) were already tried or in place. "
+                       "Try another Graphics layer in the game's settings, or Undo Last Change if an earlier setting worked.")
+    m = re.findall(r'NOT (?:launching|starting Steam): (.*)', text)
+    if m:
+        reasons.append(m[-1].strip())
+    if 'did not start within 3 min' in text:
+        reasons.append("Steam never started the game. Open Steam and look for an update, a license screen or a prompt, then try again.")
+    if run.get('started') and run.get('quick'):
+        secs = run.get('seconds', 0)
+        ac = [n for n in names_of(det.get('antiCheat')) if n not in harmless]
+        drm = [n for n in names_of(det.get('drm')) if 'Denuvo' in n]
+        needs = det.get('needs') or []
+        engine = (det.get('engine') or {}).get('name', '')
+        if ac:
+            reasons.append(f"It closed after {secs} seconds. This game has anti-cheat ({', '.join(ac)}); "
+                           "anti-cheat that can't run on a Mac closes the game on purpose, and nothing here works around it.")
+        if drm:
+            reasons.append(f"It closed after {secs} seconds. {drm[0]} can refuse to start after hardware or system changes; "
+                           "starting the game once from Steam itself sometimes clears it.")
+        if needs:
+            reasons.append(f"The game lists {', '.join(needs)} as needed. Install them from Windows runtimes in the game's settings.")
+        elif 'Unreal' in engine and not ac and not drm:
+            reasons.append("Unreal games that close right away often miss the Visual C++ runtimes. Check Windows runtimes in the game's settings.")
+        if not reasons:
+            reasons.append(f"The game closed after {secs} seconds without saying why. Show Launcher Log (in More) has the lines from just before it closed.")
+    print(json.dumps({'id': gid, 'text': ' '.join(reasons[:2]), 'reasons': reasons}))
 
 
 def cmd_compat(gid, refresh=False):
@@ -326,6 +415,8 @@ def main(argv):
     cmd = argv[1]
     if cmd == 'owned':
         return cmd_owned()
+    if cmd == 'stats-all':
+        return cmd_stats_all()
     if len(argv) < 3:
         die(USAGE.strip())
     if cmd == 'search':
@@ -344,6 +435,12 @@ def main(argv):
         if len(argv) < 4 or not argv[3].isdigit():
             die('usage: libraryctl.py run ID SECONDS [--no-start]')
         cmd_run(gid, int(argv[3]), '--no-start' not in argv)
+    elif cmd == 'stats':
+        print(json.dumps(stats_for(read_json(runs_path(gid), {}) or {})))
+    elif cmd == 'count' and len(argv) == 4:
+        cmd_count(gid, argv[3])
+    elif cmd == 'explain':
+        cmd_explain(gid)
     elif cmd == 'last-run':
         print(json.dumps(read_json(runs_path(gid), {}) or {}))
     else:

@@ -184,6 +184,8 @@ def cmd_step(appid, argv):
             f"{time.strftime('%F')}: auto-rescue: the game hung with no CPU use, so it was closed and "
             f"started again with {step['label']}. Snapshots can undo this.")
         PC.write_json(path, prof)
+        subprocess.run(['/usr/bin/python3', '-I', os.path.join(HERE, 'libraryctl.py'), 'count', appid, 'rescues'],
+                       capture_output=True)
         say(f"changed this game's profile: {step['label']}; starting it again")
         return 0
     say('nothing left to try: every rescue setting is already in place')

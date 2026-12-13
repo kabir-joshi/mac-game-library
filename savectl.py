@@ -4,6 +4,7 @@ savectl.py paths APPID              JSON: the save folders found for a game
 savectl.py backup APPID [--reason T] copy them into the saves folder (skips if nothing changed); keeps the newest N
 savectl.py list APPID               JSON: backups, newest first
 savectl.py restore APPID ID         put a backup back (Wine must be closed); the current saves are backed up first
+savectl.py icloud [on|off]          JSON: whether new save backups are also copied to iCloud Drive (off by default)
 """
 import fnmatch
 import importlib.util
@@ -242,7 +243,68 @@ def cmd_backup(appid, reason, keep=None, force=False):
     for b in backups(appid)[keep:]:
         shutil.rmtree(os.path.join(game_dir(appid), b['id']), ignore_errors=True)
         pruned.append(b['id'])
-    return {'backup': bid, 'folders': [f['rel'] for f in paths], 'pruned': pruned, 'notes': notes}
+    out = {'backup': bid, 'folders': [f['rel'] for f in paths], 'pruned': pruned, 'notes': notes}
+    cloud = mirror(appid)
+    if cloud:
+        out['icloud'] = cloud
+    return out
+
+
+def icloud_root():
+    return os.path.expanduser(CFG['icloud']['folder'])
+
+
+def icloud_ready():
+    return os.path.isdir(os.path.dirname(icloud_root()))
+
+
+def mirror(appid):
+    if not CFG['icloud']['enabled']:
+        return None
+    if not icloud_ready():
+        return {'error': "iCloud Drive isn't available, so nothing was copied"}
+    dest = os.path.join(icloud_root(), appid)
+    keep = {b['id'] for b in backups(appid)}
+    os.makedirs(dest, exist_ok=True)
+    for bid in sorted(keep):
+        if os.path.isdir(os.path.join(dest, bid)):
+            continue
+        tmp = os.path.join(dest, bid + '.partial')
+        shutil.rmtree(tmp, ignore_errors=True)
+        r = rsync(['-a', os.path.join(game_dir(appid), bid) + '/', tmp + '/'])
+        if r.returncode != 0:
+            shutil.rmtree(tmp, ignore_errors=True)
+            return {'error': f'copying to iCloud Drive failed: {r.stderr.strip()[:200]}'}
+        os.replace(tmp, os.path.join(dest, bid))
+    for name in os.listdir(dest):
+        if name not in keep:
+            shutil.rmtree(os.path.join(dest, name), ignore_errors=True)
+    return {'copied': sorted(keep)}
+
+
+def mirror_all():
+    out = {}
+    for appid in sorted(os.listdir(SAVES)) if os.path.isdir(SAVES) else []:
+        if GAMECFG.GAME_ID.fullmatch(appid) and os.path.isdir(os.path.join(SAVES, appid)):
+            out[appid] = mirror(appid)
+    return out
+
+
+def cmd_icloud(arg):
+    global CFG
+    if arg not in (None, 'on', 'off'):
+        die('icloud takes on or off')
+    if arg == 'on' and not icloud_ready():
+        die("iCloud Drive isn't turned on for this Mac, so there is nowhere to copy to")
+    if arg:
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            GAMECFG.cmd_set('icloud.enabled', 'true' if arg == 'on' else 'false')
+        CFG = GAMECFG.resolve()
+        if arg == 'on':
+            mirror_all()
+    print(json.dumps({'enabled': bool(CFG['icloud']['enabled']), 'available': icloud_ready(), 'folder': icloud_root()}))
 
 
 def cmd_restore(appid, bid):
@@ -263,6 +325,9 @@ def cmd_restore(appid, bid):
 
 
 def main(argv):
+    if len(argv) >= 2 and argv[1] == 'icloud' and len(argv) <= 3:
+        cmd_icloud(argv[2] if len(argv) == 3 else None)
+        return
     if len(argv) < 3:
         die(USAGE.strip())
     cmd, appid = argv[1], argv[2]

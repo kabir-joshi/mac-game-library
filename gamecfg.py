@@ -86,6 +86,10 @@ DEFAULTS = {
         'quickExitSeconds': 60,
         'worksMinutes': 3,
     },
+    'icloud': {
+        'enabled': False,
+        'folder': '~/Library/Mobile Documents/com~apple~CloudDocs/Game Library Saves',
+    },
     'rescue': {
         'enabled': True,
         'hangSeconds': 90,
@@ -316,6 +320,7 @@ def resolve():
         'battery': cfg['battery'],
         'runs': cfg['runs'],
         'rescue': cfg['rescue'],
+        'icloud': cfg['icloud'],
         'engineTrial': cfg['engineTrial'],
         'runtimes': cfg['runtimes'],
         'problems': problems,

@@ -221,6 +221,17 @@ enum Phase: Equatable {
     case startingSteam, launching, running, failed
 }
 
+struct RunStats: Equatable {
+    var launches = 0, quickCloses = 0, rescues = 0
+
+    var text: String? {
+        var parts: [String] = []
+        if quickCloses > 0 { parts.append(quickCloses == 1 ? "1 fast close" : "\(quickCloses) fast closes") }
+        if rescues > 0 { parts.append(rescues == 1 ? "fixed a hang once" : "fixed a hang \(rescues) times") }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+}
+
 struct Launch {
     var phase: Phase = .startingSteam
     let started = Date()
@@ -260,6 +271,7 @@ final class Library: ObservableObject {
     private var refreshing = false
     private var autoProfiled: Set<String> = []
     @Published var verdicts: [String: GameVerdict] = [:]
+    @Published var runStats: [String: RunStats] = [:]
     private var verdictsLoaded = false
 
     var featured: Game? {
@@ -301,6 +313,17 @@ final class Library: ObservableObject {
                         logs: offsets.mapValues { Shell.readLog(from: $0) }, recording: activeRecordingAppID())
     }
 
+    func explain(_ id: String) {
+        Task.detached(priority: .utility) {
+            let (j, _) = pyJSON("libraryctl.py", ["explain", id])
+            let text = j?["text"] as? String ?? ""
+            await MainActor.run {
+                if !text.isEmpty, self.launches[id]?.phase == .failed { self.launches[id]?.note = text }
+                self.loadVerdicts()
+            }
+        }
+    }
+
     nonisolated static func rescueCount(_ log: String) -> Int {
         log.components(separatedBy: "rescue: restarting ").count - 1
     }
@@ -310,7 +333,16 @@ final class Library: ObservableObject {
         Task.detached(priority: .utility) {
             let r = profilectl("status")
             let v = r.status == 0 ? GameVerdict.parse(r.out) : [:]
-            await MainActor.run { if v != self.verdicts { self.verdicts = v } }
+            let (sj, _) = pyJSON("libraryctl.py", ["stats-all"])
+            let st = (sj ?? [:]).compactMapValues { x -> RunStats? in
+                guard let d = x as? [String: Any] else { return nil }
+                return RunStats(launches: Int(num(d["launches"]) ?? 0), quickCloses: Int(num(d["quickCloses"]) ?? 0),
+                                rescues: Int(num(d["rescues"]) ?? 0))
+            }
+            await MainActor.run {
+                if v != self.verdicts { self.verdicts = v }
+                if st != self.runStats { self.runStats = st }
+            }
         }
     }
 
@@ -353,6 +385,7 @@ final class Library: ObservableObject {
                 l.phase = .failed
                 l.sawRunning = false
                 l.note = "The game closed after \(Int(ran)) seconds. Show Launcher Log (in More) has the lines from just before it closed; then try again."
+                explain(id)
             } else if l.phase == .failed {
             } else if let r = log.range(of: "NOT starting Steam: ") {
                 l.phase = .failed
@@ -365,6 +398,7 @@ final class Library: ObservableObject {
                 loadVerdicts()
             } else if log.contains("did not start within 3 min") || now.timeIntervalSince(l.started) > (l.rescues > 0 ? 900 : 300) {
                 l.phase = .failed
+                explain(id)
                 FocusHandoff.shared.cancel(id, "the launch failed")
             } else if log.contains("sending -applaunch \(id)") || log.contains("launching \(id) through the wrapper") {
                 l.phase = .launching
@@ -464,6 +498,31 @@ final class BatteryCapPref: ObservableObject {
             Task.detached {
                 let (j, _) = pyJSON("profilectl.py", ["battery-cap", v ? "on" : "off"])
                 await MainActor.run { self.enabled = j?["enabled"] as? Bool ?? false }
+            }
+        })
+    }
+}
+
+@MainActor
+final class ICloudPref: ObservableObject {
+    @Published private(set) var enabled = false
+    @Published var error: String?
+    init() {
+        Task.detached {
+            let (j, _) = pyJSON("savectl.py", ["icloud"])
+            await MainActor.run { self.enabled = j?["enabled"] as? Bool ?? false }
+        }
+    }
+    var binding: Binding<Bool> {
+        Binding(get: { self.enabled }, set: { v in
+            guard v != self.enabled else { return }
+            self.enabled = v
+            Task.detached {
+                let (j, e) = pyJSON("savectl.py", ["icloud", v ? "on" : "off"])
+                await MainActor.run {
+                    self.enabled = j?["enabled"] as? Bool ?? false
+                    self.error = e
+                }
             }
         })
     }
@@ -600,7 +659,7 @@ struct HeroView: View {
                     Text(game.name).font(.system(size: 42, weight: .heavy)).foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 10)
                 }
-                Text([game.lastPlayedText, game.playtimeText, game.sizeText].compactMap { $0 }.joined(separator: "  ·  "))
+                Text([game.lastPlayedText, game.playtimeText, game.sizeText, lib.runStats[game.id]?.text].compactMap { $0 }.joined(separator: "  ·  "))
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.7))
 
                 HStack(spacing: 10) {
@@ -964,6 +1023,7 @@ struct GameLibraryApp: App {
     @StateObject private var updates = UpdateModel()
     @StateObject private var prefs = Prefs()
     @StateObject private var batteryCap = BatteryCapPref()
+    @StateObject private var icloud = ICloudPref()
 
     init() {
         if CommandLine.arguments.contains("--list") {
@@ -1018,8 +1078,10 @@ struct GameLibraryApp: App {
                 WindowMenuItem(title: "Get Games…", id: "store", key: "g")
                 WindowMenuItem(title: "Controller Test…", id: "controller", key: nil)
                 WindowMenuItem(title: "Wine Engine…", id: "engine", key: nil)
+                WindowMenuItem(title: "Disk Space…", id: "disk", key: nil)
                 Divider()
                 Toggle("Battery Frame Rate Cap", isOn: batteryCap.binding)
+                Toggle("Copy Save Backups to iCloud Drive", isOn: icloud.binding)
                 Toggle("Show in Menu Bar", isOn: prefs.menuBarBinding)
                 Button("Show Launcher Log") { NSWorkspace.shared.open(URL(fileURLWithPath: launcherLog)) }
             }
@@ -1042,6 +1104,9 @@ struct GameLibraryApp: App {
             .defaultSize(width: 560, height: 420)
         Window("Wine Engine", id: "engine") { EngineWindow().environmentObject(lib) }
             .defaultSize(width: 700, height: 540)
+        Window("Disk Space", id: "disk") { DiskWindow() }
+            .defaultSize(width: 640, height: 600)
+
         Window("Credits & Support", id: "credits") { CreditsWindow() }
             .defaultSize(width: 560, height: 620)
         Window("Performance", id: "performance") {
@@ -1068,6 +1133,7 @@ struct GameLibraryApp: App {
                     "store": (AnyView(StoreWindow()), NSSize(width: 700, height: 680)),
                     "controller": (AnyView(ControllerWindow()), NSSize(width: 560, height: 420)),
                     "credits": (AnyView(CreditsWindow()), NSSize(width: 560, height: 620)),
+                    "disk": (AnyView(DiskWindow()), NSSize(width: 640, height: 600)),
                     "engine": (AnyView(EngineWindow().environmentObject(lib)), NSSize(width: 700, height: 540)),
                     "runtimes": (AnyView(Form { RuntimeSection(gameID: env["GL_GAME"] ?? "") }.formStyle(.grouped)), NSSize(width: 560, height: 420)),
                     "report": (AnyView(ReportSheet(gameID: lib.featured?.id, close: {}).background(Color(nsColor: .windowBackgroundColor))), NSSize(width: 460, height: 220)),

@@ -133,6 +133,11 @@ epic_running() { pgrep -f 'Binaries.Win64.EpicGamesLauncher\.exe' >/dev/null; }
 EPICCTL="$HERE/epicctl.py"
 EPIC_ID_RE='^epic-[A-Za-z0-9_.-]{1,80}$'
 epicctl() { /usr/bin/python3 -I "$EPICCTL" "$@"; }
+record_run() {
+  local out
+  out=$(/usr/bin/python3 -I "$HERE/libraryctl.py" run "$@" 2>&1) || { print "$(ts) run record failed: ${out[1,200]}"; return; }
+  [[ $out == *'"quick": true'* ]] && print "$(ts) game closed quickly ($2 s after it started); the lines above show what happened"
+}
 typeset -A MODE_NAME=(d3dmetal D3DMetal dxvk DXVK dxmt DXMT)
 path_running() {
   local l
@@ -308,7 +313,7 @@ play_epic() {
   for i in {1..90}; do path_running "$gfrag" && break; sleep 2; done
   sleep 3; rm -f "$EBAT" "$EGBAT"
   if ! path_running "$gfrag"; then
-    print "$(ts) game did not start within 3 min"; return
+    print "$(ts) game did not start within 3 min"; record_run $APPID 0 --no-start; return
   fi
   start=$(date +%s)
   print "$(ts) game running; will close Wine when it exits (unless Steam or another program is open)"
@@ -330,6 +335,7 @@ play_epic() {
     now=$(date +%s); last=$now
   done
   print "$(ts) game exited after $(( secs / 60 )) min; play time: $(epicctl played "$app" $secs 2>&1)"
+  record_run $APPID $secs
   if steam_running; then
     print "$(ts) Steam is open; Wine left running"
     return
@@ -362,6 +368,13 @@ case "$1" in
         kill -TERM $rec && print "$(ts) kill: performance recording (pid $rec) stopped; it saves what it has"
       fi
       pkill -f 'Performance Overlay.app/Contents/MacOS/PerfOverlay' 2>/dev/null
+      waiting=(${(f)"$(pgrep -f 'steam\.sh (play|epic|steam|get)( |$)')"})
+      waiting=(${waiting:#$$})
+      if (( $#waiting )); then
+        kill -TERM $waiting 2>/dev/null
+        print "$(ts) kill: stopped ${#waiting} waiting launch script(s)"
+      fi
+      rmdir "$CFG_LOGS/.play.lock" 2>/dev/null && print "$(ts) kill: cleared the launch lock"
       stop_all
       left=()
       for i in {1..10}; do
@@ -509,11 +522,14 @@ case "$1" in
             >>"$CFG_LOGS/perfrec.log" 2>&1 &
           print "$(ts) performance recording started (perfrec pid $!)"
         fi
+        started=$(date +%s)
         while game_running "$DIR"; do sleep 3; done
+        ran=$(( $(date +%s) - started ))
         sleep 5
         if game_running "$DIR"; then
           print "$(ts) game restarted; leaving Steam running"
         else
+          record_run $APPID $ran
           if steam_running; then
             print "$(ts) game exited; shutting down Steam"
             wrapper_wine "$STEAM_EXE" -shutdown
@@ -531,6 +547,7 @@ case "$1" in
         fi
       else
         print "$(ts) game did not start within 3 min; leaving Steam open"
+        record_run $APPID 0 --no-start
       fi
     } >>"$LOG" 2>&1
     ;;

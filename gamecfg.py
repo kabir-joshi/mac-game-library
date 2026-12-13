@@ -82,6 +82,10 @@ DEFAULTS = {
     'battery': {
         'capEnabled': False,
     },
+    'runs': {
+        'quickExitSeconds': 60,
+        'worksMinutes': 5,
+    },
     'engineTrial': {
         'repo': 'Sikarugir-App/Engines',
         'prefix': 'WS12WineSikarugir',
@@ -298,6 +302,7 @@ def resolve():
         'steamStore': cfg['steamStore'],
         'smart': cfg['smart'],
         'battery': cfg['battery'],
+        'runs': cfg['runs'],
         'engineTrial': cfg['engineTrial'],
         'runtimes': cfg['runtimes'],
         'problems': problems,

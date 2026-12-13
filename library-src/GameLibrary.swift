@@ -337,7 +337,11 @@ final class Library: ObservableObject {
                 if l.runningSince == nil { l.runningSince = now }
             } else if l.sawRunning {
                 FocusHandoff.shared.cancel(id, "the game quit")
-                updated[id] = nil; continue
+                let ran = now.timeIntervalSince(l.runningSince ?? now)
+                guard ran < cfg.quickExitSeconds else { updated[id] = nil; continue }
+                l.phase = .failed
+                l.sawRunning = false
+                l.note = "The game closed after \(Int(ran)) seconds. Show Launcher Log (in More) has the lines from just before it closed; then try again."
             } else if l.phase == .failed {
             } else if let r = log.range(of: "NOT starting Steam: ") {
                 l.phase = .failed

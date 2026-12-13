@@ -27,12 +27,14 @@ struct AppConfig {
     var project: [String: Any] = [:]
     var compat: [String: Any] = [:]
     var steamStore: [String: Any] = [:]
+    var runs: [String: Any] = [:]
     var libraryName = "Game Library"
 
     var hotChipC: Double { (smart["hotChipC"] as? NSNumber)?.doubleValue ?? 95 }
     var hotMinutes: Double { (smart["hotMinutes"] as? NSNumber)?.doubleValue ?? 5 }
     var minSessionMinutes: Double { (smart["minSessionMinutes"] as? NSNumber)?.doubleValue ?? 10 }
     var repo: String { project["repo"] as? String ?? "" }
+    var quickExitSeconds: Double { (runs["quickExitSeconds"] as? NSNumber)?.doubleValue ?? 60 }
     var sessionsDir: String { perf + "/sessions" }
 
     static let shared = AppConfig.load()
@@ -141,6 +143,7 @@ struct AppConfig {
         c.project = j["project"] as? [String: Any] ?? [:]
         c.compat = j["compat"] as? [String: Any] ?? [:]
         c.steamStore = j["steamStore"] as? [String: Any] ?? [:]
+        c.runs = j["runs"] as? [String: Any] ?? [:]
         c.libraryName = (j["library"] as? [String: Any])?["name"] as? String ?? "Game Library"
         c.problems = j["problems"] as? [String] ?? []
         return c

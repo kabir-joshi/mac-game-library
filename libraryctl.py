@@ -5,6 +5,8 @@ libraryctl.py search TEXT            JSON: Steam store results, each with its an
 libraryctl.py owned                  JSON: Steam games on your account that aren't installed here
 libraryctl.py community ID           JSON: the shared profile for a game, if the project has one
 libraryctl.py use-community ID       save the shared profile as this game's profile (the old one is backed up)
+libraryctl.py run ID SECONDS [--no-start]   record how long a launch ran (steam.sh calls this)
+libraryctl.py last-run ID           JSON: the last recorded launch of a game
 """
 import glob
 import importlib.util
@@ -39,6 +41,7 @@ CACHE = CFG['cache']
 COMPAT = CFG['compat']
 STORE = CFG['steamStore']
 PROJECT = CFG['project']
+RUNS = CFG['runs']
 HEADERS = {'User-Agent': f"{CFG['library']['name'].replace(' ', '')}/1"}
 
 
@@ -156,6 +159,21 @@ def community(gid, refresh=False):
     return d, None
 
 
+def runs_path(gid):
+    return os.path.join(CFG['logs'], 'runs', f'{gid}.json')
+
+
+def cmd_run(gid, seconds, started):
+    d = read_json(runs_path(gid), {}) or {}
+    now = time.strftime('%Y-%m-%d %H:%M:%S')
+    quick = not started or seconds < RUNS['quickExitSeconds']
+    d['last'] = {'end': now, 'seconds': seconds, 'started': started, 'quick': quick}
+    if started and seconds >= RUNS['worksMinutes'] * 60:
+        d['worked'] = {'date': now[:10], 'minutes': seconds // 60}
+    write_json(runs_path(gid), d)
+    print(json.dumps(d))
+
+
 def cmd_compat(gid, refresh=False):
     steam, epic, names, err = anticheat_db(refresh)
     name = game_name(gid)
@@ -181,6 +199,12 @@ def cmd_compat(gid, refresh=False):
             out['note'] = (f"Tested {tested.get('date', 'on this Mac')}: "
                            + ('works. ' if tested['result'] == 'works' else "doesn't work. ")
                            + ' '.join(tested.get('notes', [])))
+    seen = (read_json(runs_path(gid), {}) or {}).get('worked')
+    if seen and 'tested' not in out:
+        out['seen'] = seen
+        if out['verdict'] != 'blocked':
+            out['verdict'] = 'works'
+            out['note'] = f"Ran {seen['minutes']} min on this Mac ({seen['date']})."
     shared, cerr = community(gid, refresh)
     out['community'] = {'available': bool(shared), 'error': cerr, 'url': community_url(gid),
                         'notes': (shared or {}).get('notes', []), 'hasLocal': bool(prof),
@@ -316,6 +340,12 @@ def main(argv):
         print(json.dumps({'profile': d, 'error': err}))
     elif cmd == 'use-community':
         cmd_use_community(gid)
+    elif cmd == 'run':
+        if len(argv) < 4 or not argv[3].isdigit():
+            die('usage: libraryctl.py run ID SECONDS [--no-start]')
+        cmd_run(gid, int(argv[3]), '--no-start' not in argv)
+    elif cmd == 'last-run':
+        print(json.dumps(read_json(runs_path(gid), {}) or {}))
     else:
         die(USAGE.strip())
 

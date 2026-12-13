@@ -108,6 +108,7 @@ final class ProfileModel: ObservableObject {
     @Published private(set) var loaded = false
     @Published var error: String?
     @Published private(set) var saving = false
+    @Published private(set) var undoChanges: [String] = []
 
     init(appid: String) { self.appid = appid }
 
@@ -118,7 +119,35 @@ final class ProfileModel: ObservableObject {
         let appid = self.appid
         Task.detached(priority: .userInitiated) {
             let r = profilectl("get", appid)
+            let u = profilectl("undo-preview", appid)
             await self.applyLoaded(r)
+            await self.applyUndo(u)
+        }
+    }
+
+    func applyUndo(_ r: ProcResult) {
+        guard r.status == 0,
+              let o = try? JSONSerialization.jsonObject(with: Data(r.out.utf8)) as? [String: Any],
+              o["available"] as? Bool == true else { undoChanges = []; return }
+        undoChanges = (o["changes"] as? [[String: String]] ?? []).map {
+            "\($0["label"] ?? ""): \($0["from"] ?? "") → \($0["to"] ?? "")"
+        }
+    }
+
+    func undoLast() {
+        let appid = self.appid
+        error = nil
+        Task.detached(priority: .userInitiated) {
+            let r = profilectl("undo", appid)
+            await self.finishUndo(r)
+        }
+    }
+
+    func finishUndo(_ r: ProcResult) {
+        if r.status == 0 {
+            load()
+        } else {
+            error = r.err.replacingOccurrences(of: "profilectl: ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
@@ -391,6 +420,10 @@ struct GameSettingsSheet: View {
             HStack {
                 Button("Reset to Defaults") { model.resetToDefaults() }
                     .disabled(!model.loaded || model.isAtDefaults)
+                Button("Undo Last Change") { model.undoLast() }
+                    .disabled(model.undoChanges.isEmpty || model.isDirty)
+                    .help(model.undoChanges.isEmpty ? "No earlier settings to go back to."
+                          : "Puts back the settings from before the last change:\n" + model.undoChanges.joined(separator: "\n"))
                 Spacer()
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
                 Button("Save") { model.save(then: close) }

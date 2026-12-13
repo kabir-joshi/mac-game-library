@@ -517,6 +517,11 @@ final class StoreModel: ObservableObject {
     @Published var loadingOwned = false
     @Published var error: String?
     @Published var asked: Set<String> = []
+    @Published var confirming: StoreItem?
+
+    func requestInstall(_ item: StoreItem) {
+        if item.verdict == "blocked" || item.verdict == "warn" { confirming = item } else { install(item) }
+    }
 
     func search() {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -596,7 +601,7 @@ struct StoreRow: View {
             } else if model.asked.contains(item.id) {
                 Text("Opening Steam…").foregroundStyle(.secondary)
             } else {
-                Button("Install") { model.install(item) }
+                Button("Install") { model.requestInstall(item) }
                     .help(item.verdict == "blocked" ? item.note : "Steam opens its install dialog. You need to own the game on Steam.")
             }
         }
@@ -651,6 +656,14 @@ struct StoreWindow: View {
         .navigationTitle("Get Games")
         .preferredColorScheme(.dark)
         .onAppear { model.loadOwned() }
+        .alert(model.confirming.map { $0.verdict == "blocked" ? "Anti-cheat will block \($0.name)" : "\($0.name) has anti-cheat" } ?? "",
+               isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }),
+               presenting: model.confirming) { item in
+            Button("Install Anyway") { model.install(item) }
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(item.note + (item.verdict == "blocked" ? " Game Library will not work around anti-cheat, so this game may not start or play online." : ""))
+        }
     }
 }
 

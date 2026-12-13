@@ -26,6 +26,13 @@ for name in sorted(os.listdir(src)):
     if d.get('auto') and not d.get('shared'):
         print('skipped', name, '(created automatically; set "shared": true in it to publish)')
         continue
+    for path in d.pop('exportOmit', []):
+        parts = path.split('.')
+        cur = d
+        for part in parts[:-1]:
+            cur = cur.get(part, {}) if isinstance(cur, dict) else {}
+        if isinstance(cur, dict):
+            cur.pop(parts[-1], None)
     if name != 'default.json':
         for k in drop:
             d.pop(k, None)

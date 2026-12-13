@@ -9,6 +9,8 @@ profilectl.py config APPID         apply in-game config edits (game must not be 
 profilectl.py get APPID            the resolved profile as JSON
 profilectl.py set APPID k=v ...    change settings (validated) and save the profile
 profilectl.py reset APPID          settings := defaults
+profilectl.py undo-preview APPID   JSON: what Undo Last Change would put back
+profilectl.py undo APPID           put back the settings from before the last change (a snapshot is taken first)
 profilectl.py precheck APPID       exit 4 and say why if the game can't run here
 profilectl.py status               JSON {appid: verdict} for every game profile
 profilectl.py autoprofile APPID    create or refresh a profile from the game's files
@@ -124,6 +126,9 @@ GENERIC_SETTINGS = [
     {'key': 'saveBackups', 'label': 'Back up saves before each launch', 'type': 'choice', 'group': 'smart',
      'options': [[0, 'Off'], [3, 'Keep 3'], [5, 'Keep 5'], [10, 'Keep 10']],
      'help': 'Copies the game\'s save folder before every launch. Unchanged files take no extra space.'},
+    {'key': 'metalHud', 'label': 'Metal HUD (fps and GPU time)', 'type': 'bool', 'group': 'renderer',
+     'help': "Shows Apple's built-in Metal overlay with frame rate and frame time. Takes effect the next time the "
+             "game starts; if Steam is open it restarts first. The overlay may also appear on Steam's own window."},
     {'key': 'autoRescue', 'label': 'Fix hangs automatically', 'type': 'bool', 'group': 'smart',
      'help': 'If the game starts but sits idle with no window, close it, turn off the renderer options most likely '
              'to cause that, and start it again. The change is saved to this profile and a snapshot is taken first, '
@@ -252,6 +257,7 @@ def env_for(prof, settings):
         'D3DM_MAX_FPS': str(fps) if fps > 0 else '',
         'D3DM_MTL4': {'on': '1', 'off': '0'}.get(settings.get('metal4', 'default'), ''),
         'D3DM_ENABLE_METALFX': '1' if settings.get('metalfx') else '',
+        'MTL_HUD_ENABLED': '1' if settings.get('metalHud') else '',
     }
     for k, v in prof.get('env', {}).items():
         if not ENV_NAME.fullmatch(k):
@@ -552,6 +558,57 @@ def cmd_set(appid, pairs):
     print(json.dumps(new))
 
 
+def previous_settings(appid, path, settings, defaults):
+    bdir = os.path.join(BACKUP, 'profiles')
+    if not os.path.isdir(bdir):
+        return None
+    pat = re.compile(re.escape(f'{appid}.json') + r'\.(\d{8})-(\d{6})')
+    for name in sorted(os.listdir(bdir), reverse=True):
+        m = pat.fullmatch(name)
+        if not m:
+            continue
+        old = {**defaults, **read_json(os.path.join(bdir, name)).get('settings', {})}
+        if any(old.get(k) != v for k, v in settings.items() if k in old):
+            return f'{m.group(1)[:4]}-{m.group(1)[4:6]}-{m.group(1)[6:]} {m.group(2)[:2]}:{m.group(2)[2:4]}', old
+    return None
+
+
+def undo_changes(settings, old, schema):
+    out = []
+    for s in schema:
+        k = s['key']
+        if k in old and old[k] != settings.get(k):
+            out.append({'key': k, 'label': s['label'], 'from': show(s, settings.get(k)), 'to': show(s, old[k]),
+                        'value': old[k]})
+    return out
+
+
+def cmd_undo_preview(appid):
+    prof, path, settings, defaults, schema = load(appid)
+    prev = previous_settings(appid, path, settings, defaults) if os.path.exists(path) else None
+    if not prev:
+        print(json.dumps({'available': False, 'changes': []}))
+        return
+    changes = undo_changes(settings, prev[1], schema)
+    print(json.dumps({'available': bool(changes), 'when': prev[0],
+                      'changes': [{k: c[k] for k in ('label', 'from', 'to')} for c in changes]}))
+
+
+def cmd_undo(appid):
+    prof, path, settings, defaults, schema = load(appid)
+    prev = previous_settings(appid, path, settings, defaults) if os.path.exists(path) else None
+    changes = undo_changes(settings, prev[1], schema) if prev else []
+    if not changes:
+        die('there is no earlier version of these settings to go back to')
+    new = {c['key']: c['value'] for c in changes}
+    snapshot_before(prof, appid, schema, settings, new)
+    prof.setdefault('settings', {}).update(new)
+    prof.setdefault('notes', []).append(
+        f"{time.strftime('%F')}: undo: put back " + ', '.join(f"{c['label']} {c['to']}" for c in changes) + '.')
+    write_json(path, prof)
+    print(json.dumps([{k: c[k] for k in ('label', 'from', 'to')} for c in changes]))
+
+
 def cmd_reset(appid):
     prof, path, settings, defaults, schema = load(appid)
     snapshot_before(prof, appid, schema, settings, defaults)
@@ -752,6 +809,10 @@ def main(argv):
         cmd_get(appid)
     elif cmd == 'set':
         cmd_set(appid, argv[3:])
+    elif cmd == 'undo-preview':
+        cmd_undo_preview(appid)
+    elif cmd == 'undo':
+        cmd_undo(appid)
     elif cmd == 'reset':
         cmd_reset(appid)
     elif cmd == 'autoprofile':

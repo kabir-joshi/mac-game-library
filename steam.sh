@@ -19,7 +19,7 @@ if [[ -z $W || -z $WEXE || ! -d $W ]]; then
 fi
 INFO="$W/Contents/Info.plist"
 WANT_MODE=d3dmetal; WANT_LAYER=d3dmetal
-BASE_VARS=(D3DM_SUPPORT_DXR D3DM_MAX_FPS D3DM_MTL4 D3DM_ENABLE_METALFX)
+BASE_VARS=(D3DM_SUPPORT_DXR D3DM_MAX_FPS D3DM_MTL4 D3DM_ENABLE_METALFX MTL_HUD_ENABLED)
 ENV_VARS=($BASE_VARS)
 
 ts() { date '+%F %T'; }
@@ -152,6 +152,7 @@ rescue_check() {
 }
 record_run() {
   local out
+  launchctl unsetenv MTL_HUD_ENABLED
   out=$(/usr/bin/python3 -I "$HERE/libraryctl.py" run "$@" 2>&1) || { print "$(ts) run record failed: ${out[1,200]}"; return; }
   [[ $out == *'"quick": true'* ]] && print "$(ts) game closed quickly ($2 s after it started); the lines above show what happened"
 }

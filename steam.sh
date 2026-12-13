@@ -1,6 +1,6 @@
 #!/bin/zsh
 HERE=${0:A:h}
-USAGE="usage: steam.sh [open] | play [APPID|epic-APP] [--record] | steam | get APPID | epic | kill | check APPID | install FILE | others | env [APPID] | renderer | reset-env | debug"
+USAGE="usage: steam.sh [open] | play [APPID|epic-APP] [--record] [--rescue=N] | steam | get APPID | epic | kill | check APPID | install FILE | others | env [APPID] | renderer | reset-env | debug"
 if [[ $1 == (help|-h|--help) ]]; then print -r -- "$USAGE"; exit 0; fi
 if ! CFG_OUT=$(/usr/bin/python3 -I "$HERE/gamecfg.py" shell 2>&1); then
   print -r -- "steam.sh: $CFG_OUT" >&2; exit 2
@@ -133,6 +133,23 @@ epic_running() { pgrep -f 'Binaries.Win64.EpicGamesLauncher\.exe' >/dev/null; }
 EPICCTL="$HERE/epicctl.py"
 EPIC_ID_RE='^epic-[A-Za-z0-9_.-]{1,80}$'
 epicctl() { /usr/bin/python3 -I "$EPICCTL" "$@"; }
+RESCUE=0
+RESCUECTL="$HERE/rescuectl.py"
+rescuectl() { /usr/bin/python3 -I "$RESCUECTL" "$@"; }
+rescue_check() {
+  local id=$1 frag=$2 rc
+  rescuectl watch $id "$frag" >>"$LOG" 2>&1; rc=$?
+  (( rc == 10 )) || return 0
+  rescuectl step $id --try $(( RESCUE + 1 )) >>"$LOG" 2>&1; rc=$?
+  if (( rc != 0 )); then
+    print "$(ts) rescue: gave up. The game looks hung and there is nothing more to change automatically. Close it, then open the launcher log or send a report."
+    return 0
+  fi
+  print "$(ts) rescue: restarting $id (try $(( RESCUE + 1 )))"
+  rescuectl kill "$frag" >>"$LOG" 2>&1
+  sleep 3
+  exec "$HERE/steam.sh" play $id --rescue=$(( RESCUE + 1 ))
+}
 record_run() {
   local out
   out=$(/usr/bin/python3 -I "$HERE/libraryctl.py" run "$@" 2>&1) || { print "$(ts) run record failed: ${out[1,200]}"; return; }
@@ -318,6 +335,7 @@ play_epic() {
   start=$(date +%s)
   print "$(ts) game running; will close Wine when it exits (unless Steam or another program is open)"
   start_overlay $APPID
+  rescue_check $APPID "$gfrag"
   if [[ -n $RECORD ]]; then
     nohup /usr/bin/python3 -I "$HERE/perfrec.py" record $APPID "$gfrag" \
       >>"$CFG_LOGS/perfrec.log" 2>&1 &
@@ -470,6 +488,7 @@ case "$1" in
     APPID=$CFG_DEFAULT_GAME; RECORD=
     for a in ${@:2}; do
       if [[ $a == --record ]]; then RECORD=1
+      elif [[ $a == --rescue=<-> ]]; then RESCUE=${a#--rescue=}
       elif [[ $a == <-> || $a =~ $EPIC_ID_RE ]]; then APPID=$a
       else print "usage: steam.sh play [APPID|epic-APP] [--record]" >&2; exit 2; fi
     done
@@ -517,6 +536,7 @@ case "$1" in
       if game_running "$DIR"; then
         print "$(ts) game running; will close Steam/Wine when it exits"
         start_overlay $APPID
+        rescue_check $APPID "steamapps\\common\\$DIR\\"
         if [[ -n $RECORD ]]; then
           nohup /usr/bin/python3 -I "$HERE/perfrec.py" record $APPID "$DIR" \
             >>"$CFG_LOGS/perfrec.log" 2>&1 &

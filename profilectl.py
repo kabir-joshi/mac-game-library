@@ -124,6 +124,10 @@ GENERIC_SETTINGS = [
     {'key': 'saveBackups', 'label': 'Back up saves before each launch', 'type': 'choice', 'group': 'smart',
      'options': [[0, 'Off'], [3, 'Keep 3'], [5, 'Keep 5'], [10, 'Keep 10']],
      'help': 'Copies the game\'s save folder before every launch. Unchanged files take no extra space.'},
+    {'key': 'autoRescue', 'label': 'Fix hangs automatically', 'type': 'bool', 'group': 'smart',
+     'help': 'If the game starts but sits idle with no window, close it, turn off the renderer options most likely '
+             'to cause that, and start it again. The change is saved to this profile and a snapshot is taken first, '
+             'so Snapshots can undo it.'},
     {'key': 'metal4', 'label': 'Metal version', 'type': 'choice', 'group': 'renderer',
      'options': [['default', 'Automatic'], ['on', 'Metal 4'], ['off', 'Metal 3']],
      'help': 'Automatic lets D3DMetal choose. Change only if a game misbehaves.'},

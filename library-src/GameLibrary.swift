@@ -228,6 +228,7 @@ struct Launch {
     var sawRunning = false
     var runningSince: Date?
     var note: String?
+    var rescues = 0
 }
 
 struct Snapshot: Sendable {
@@ -300,6 +301,10 @@ final class Library: ObservableObject {
                         logs: offsets.mapValues { Shell.readLog(from: $0) }, recording: activeRecordingAppID())
     }
 
+    nonisolated static func rescueCount(_ log: String) -> Int {
+        log.components(separatedBy: "rescue: restarting ").count - 1
+    }
+
     func loadVerdicts() {
         verdictsLoaded = true
         Task.detached(priority: .utility) {
@@ -335,6 +340,12 @@ final class Library: ObservableObject {
             if s.running.contains(id) {
                 l.phase = .running; l.sawRunning = true
                 if l.runningSince == nil { l.runningSince = now }
+            } else if l.sawRunning, Library.rescueCount(log) > l.rescues {
+                l.rescues = Library.rescueCount(log)
+                l.phase = .launching
+                l.sawRunning = false
+                l.runningSince = nil
+                l.note = "The game stopped responding, so Game Library changed a setting and is starting it again."
             } else if l.sawRunning {
                 FocusHandoff.shared.cancel(id, "the game quit")
                 let ran = now.timeIntervalSince(l.runningSince ?? now)
@@ -352,7 +363,7 @@ final class Library: ObservableObject {
                 l.note = String(log[r.upperBound...].prefix { $0 != "\n" })
                 FocusHandoff.shared.cancel(id, "the launch was refused")
                 loadVerdicts()
-            } else if log.contains("did not start within 3 min") || now.timeIntervalSince(l.started) > 300 {
+            } else if log.contains("did not start within 3 min") || now.timeIntervalSince(l.started) > (l.rescues > 0 ? 900 : 300) {
                 l.phase = .failed
                 FocusHandoff.shared.cancel(id, "the launch failed")
             } else if log.contains("sending -applaunch \(id)") || log.contains("launching \(id) through the wrapper") {
@@ -633,6 +644,9 @@ struct HeroView: View {
                         .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
                         .frame(maxWidth: 560, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if lib.phase(game) == .launching, let note = lib.launches[game.id]?.note {
+                    Text(note)
+                        .font(.system(size: 13)).foregroundStyle(.white.opacity(0.7))
                 } else if lib.phase(game) == .failed {
                     Text(lib.launches[game.id]?.note ?? (game.isEpic
                         ? "The game didn't start. Show Launcher Log (in More) has the details; then try again."

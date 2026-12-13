@@ -86,6 +86,18 @@ DEFAULTS = {
         'quickExitSeconds': 60,
         'worksMinutes': 5,
     },
+    'rescue': {
+        'enabled': True,
+        'hangSeconds': 90,
+        'cpuSecondsMax': 1.0,
+        'healthyCpuSeconds': 30,
+        'watchSeconds': 300,
+        'maxTries': 2,
+        'ladder': [
+            {'label': 'ray tracing and MetalFX off', 'set': {'dxr': 'false', 'metalfx': 'false'}},
+            {'label': 'Metal 3 instead of automatic', 'set': {'metal4': 'off'}},
+        ],
+    },
     'engineTrial': {
         'repo': 'Sikarugir-App/Engines',
         'prefix': 'WS12WineSikarugir',
@@ -303,6 +315,7 @@ def resolve():
         'smart': cfg['smart'],
         'battery': cfg['battery'],
         'runs': cfg['runs'],
+        'rescue': cfg['rescue'],
         'engineTrial': cfg['engineTrial'],
         'runtimes': cfg['runtimes'],
         'problems': problems,

@@ -4,11 +4,11 @@ A free, native macOS front end for playing Windows games from Steam and the Epic
 
 It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads Wine (with D3DMetal) from Sikarugir and Steam from Valve; you bring your own legitimately bought games. Game Library launches them with per-game settings and fixes.
 
-![Game Library main window](docs/images/library.png)
+![Game Library home](docs/images/home.png)
 
 <p>
-  <img src="docs/images/settings.png" alt="Per-game settings" width="49%">
-  <img src="docs/images/play-sessions.png" alt="Play sessions with fps and temperature" width="49%">
+  <img src="docs/images/recently-played.png" alt="Library with compatibility badges" width="49%">
+  <img src="docs/images/settings.jpg" alt="Per-game settings" width="49%">
 </p>
 
 ## What it does
@@ -48,12 +48,12 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 
 | | |
 |---|---|
-| ![Get Games](docs/images/get-games.png) | ![Wine Engine](docs/images/wine-engine.png) |
-| **Get Games**: install from your Steam account, with anti-cheat labels | **Wine Engine**: try a newer Wine, switch back anytime |
-| ![Snapshots](docs/images/snapshots.png) | ![Disk Space](docs/images/disk-space.png) |
-| **Snapshots**: a rollback point before every change | **Disk Space**: what each game and part of the setup uses |
-| ![Save Backups](docs/images/save-backups.png) | |
-| **Save Backups**: saves copied before each launch | |
+| ![Downloads](docs/images/downloads.png) | ![Storage](docs/images/storage.png) |
+| **Downloads**: games on your Steam account, labeled by whether they'll run | **Storage**: what each game and part of the setup uses |
+| ![Snapshots](docs/images/snapshots.png) | ![Wine Engine](docs/images/wine-engine.png) |
+| **Snapshots**: a rollback point before every change | **Wine Engine**: try a newer Wine, switch back anytime |
+| ![Epic Games](docs/images/epic.png) | |
+| **Epic Games**: Epic titles next to your Steam ones | |
 
 ## Install (DMG)
 

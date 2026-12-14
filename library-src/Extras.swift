@@ -961,7 +961,7 @@ struct UpdateSheet: View {
                 Text("Version \(v) is available").font(.headline)
                 Text("You have \(appVersion).").foregroundStyle(.secondary)
                 if !model.notes.isEmpty {
-                    ScrollView { Text(model.notes).font(.callout).frame(maxWidth: .infinity, alignment: .leading) }
+                    ScrollView { ReleaseNotesText(text: model.notes).frame(maxWidth: .infinity, alignment: .leading) }
                         .frame(maxHeight: 220)
                 }
             } else {
@@ -1116,5 +1116,56 @@ struct DiskWindow: View {
         .frame(minWidth: 560, minHeight: 480)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear { model.load() }
+    }
+}
+
+struct ReleaseNotesText: View {
+    let text: String
+
+    private func inline(_ s: String) -> Text {
+        let opts = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        if let a = try? AttributedString(markdown: s, options: opts) { return Text(a) }
+        return Text(s)
+    }
+
+    private var blocks: [[String]] {
+        var out: [[String]] = []
+        var cur: [String] = []
+        for raw in text.components(separatedBy: .newlines) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty {
+                if !cur.isEmpty { out.append(cur); cur = [] }
+            } else {
+                cur.append(line)
+            }
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
+    }
+
+    @ViewBuilder
+    private func line(_ l: String) -> some View {
+        if l.hasPrefix("#") {
+            let title = String(l.drop(while: { $0 == "#" })).trimmingCharacters(in: .whitespaces)
+            inline(title).font(.callout.weight(.semibold))
+        } else if l.hasPrefix("- ") || l.hasPrefix("* ") {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("•").font(.callout).foregroundStyle(.secondary)
+                inline(String(l.dropFirst(2))).font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            inline(l).font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(Array(block.enumerated()), id: \.offset) { _, l in line(l) }
+                }
+            }
+        }
+        .textSelection(.enabled)
     }
 }

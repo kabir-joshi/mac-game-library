@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 USAGE = """\
-enginectl.py status                 JSON: engine in use, engines published by Sikarugir, kept engines, trial state
+enginectl.py status                 JSON: engine in use, the engines pinned in engines.json, kept engines, trial state
+enginectl.py upstream               JSON: engines Sikarugir has published that engines.json doesn't pin yet
 enginectl.py try NAME               snapshot Windows, download engine NAME (checksum checked) and switch to it
 enginectl.py compare                JSON: per game, sessions on the old engine vs the trial engine
 enginectl.py keep                   end the trial on the new engine (the old one stays in the engines folder)
@@ -33,6 +34,7 @@ def load_module(name):
 
 
 GAMECFG = load_module('gamecfg')
+WINPROC = load_module('winproc')
 try:
     CFG = GAMECFG.resolve()
 except GAMECFG.ConfigError as e:
@@ -119,16 +121,31 @@ def current_name():
 def wine_running():
     if os.environ.get('GL_TEST_IGNORE_WINE'):
         return False
-    checks = [['/usr/bin/pgrep', '-x', 'wineserver'], ['/usr/bin/pgrep', '-f', r'Steam\\steam\.exe'],
-              ['/usr/bin/pgrep', '-f', wrapper() + '/Contents/']]
-    return any(subprocess.run(c, capture_output=True).returncode == 0 for c in checks)
+    return WINPROC.wrapper_running(wrapper())
 
 
 def vkey(name):
     return [int(x) for x in re.findall(r'\d+', name)]
 
 
+MANIFEST = os.path.join(HERE, 'engines.json')
+
+
+def pinned():
+    m = read_json(MANIFEST)
+    if not isinstance(m, dict) or not isinstance(m.get('engines'), list):
+        raise EngineError(f'{MANIFEST} is missing or broken')
+    out = [e for e in m['engines'] if isinstance(e, dict) and NAME_RE.fullmatch(e.get('name', ''))
+           and re.fullmatch(r'[0-9a-f]{64}', e.get('sha256', '')) and e.get('url', '').startswith('https://')]
+    out.sort(key=lambda e: vkey(e['name']), reverse=True)
+    return [dict(e) for e in out]
+
+
 def published(refresh=False):
+    return pinned()
+
+
+def upstream(refresh=False):
     cached = read_json(CACHE)
     if cached and not refresh and time.time() - cached.get('at', 0) < 6 * 3600:
         return cached['engines']
@@ -397,6 +414,11 @@ def main(argv):
             out = status('--refresh' in args)
         elif cmd == 'try' and len(args) == 1 and NAME_RE.fullmatch(args[0]):
             out = cmd_try(args[0])
+        elif cmd == 'upstream':
+            have = {e['name']: e['sha256'] for e in pinned()}
+            ups = upstream(refresh=True)
+            out = {'new': [e for e in ups if e['name'] not in have],
+                   'changed': [e for e in ups if e['name'] in have and have[e['name']] != e['sha256']]}
         elif cmd == 'compare':
             out = compare()
         elif cmd == 'keep':

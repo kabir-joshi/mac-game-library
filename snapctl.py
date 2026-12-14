@@ -30,6 +30,9 @@ except GAMECFG.ConfigError as e:
     sys.exit(f'snapctl: {e}')
 ROOT = CFG['base']
 W = CFG['wrapper']
+_wspec = importlib.util.spec_from_file_location('winproc', os.path.join(HERE, 'winproc.py'))
+WINPROC = importlib.util.module_from_spec(_wspec)
+_wspec.loader.exec_module(WINPROC)
 PREFIX = CFG['prefix']
 SNAPS = CFG['snapshots']
 STATEFILE = os.path.join(SNAPS, '.state.json')
@@ -142,13 +145,7 @@ def tree_size(path):
 
 
 def wine_running():
-    checks = [(['pgrep', '-x', 'wineserver'], 'Wine'),
-              (['pgrep', '-f', r'Steam\\steam\.exe'], 'Steam'),
-              (['pgrep', '-f', W + '/Contents/'], f'The {os.path.basename(W)} wrapper')]
-    for args, name in checks:
-        if subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-            return name
-    return None
+    return f'The {os.path.basename(W)} wrapper' if WINPROC.wrapper_running(W) else None
 
 
 def engine():

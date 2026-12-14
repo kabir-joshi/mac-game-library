@@ -29,6 +29,7 @@ def load_module(name):
 
 
 GAMECFG = load_module('gamecfg')
+WINPROC = load_module('winproc')
 try:
     CFG = GAMECFG.resolve()
 except GAMECFG.ConfigError as e:
@@ -69,7 +70,8 @@ def game_procs(fragment):
         if any(w in cmd for w in SKIP) or want not in norm(cmd):
             continue
         found.append((int(parts[0]), cpu_seconds(parts[1])))
-    return found
+    ours = WINPROC.in_wine([p for p, _ in found], CFG['wrapper'])
+    return [(p, c) for p, c in found if p in ours]
 
 
 def profile_on(appid):

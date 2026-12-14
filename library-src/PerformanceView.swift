@@ -300,15 +300,15 @@ struct SessionDetail: View {
                 .foregroundStyle(.secondary)
             if let on = detail.num("onScreenSeconds"), let off = detail.num("offScreenSeconds") {
                 let sw = detail.num("transitionSeconds") ?? 0
-                Text("On screen \(longDuration(on)), not on screen \(longDuration(off))"
-                     + (sw >= 1 ? ", switching apps \(longDuration(sw))" : "")
-                     + ". The figures below cover on-screen time only.")
+                let switching: String = sw >= 1 ? ", switching apps \(longDuration(sw))" : ""
+                let onLine: String = "On screen \(longDuration(on)), not on screen \(longDuration(off))" + switching + ". The figures below cover on-screen time only."
+                Text(onLine)
                     .font(.callout).foregroundStyle(.secondary)
                 if off >= 5, let rf = detail.off("renderedFps") {
-                    Text("While not on screen it still rendered \(String(format: "%.0f", rf)) fps"
-                         + (detail.off("avgCpu").map { String(format: ", used %.2f cores", $0 / 100) } ?? "")
-                         + (detail.off("avgGpu").map { String(format: " and kept the GPU %.0f%% busy", $0) } ?? "")
-                         + ". That time is left out of every figure below.")
+                    let cpu: String = detail.off("avgCpu").map { String(format: ", used %.2f cores", $0 / 100) } ?? ""
+                    let gpu: String = detail.off("avgGpu").map { String(format: " and kept the GPU %.0f%% busy", $0) } ?? ""
+                    let rendered: String = "While not on screen it still rendered \(String(format: "%.0f", rf)) fps"
+                    Text(rendered + cpu + gpu + ". That time is left out of every figure below.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }

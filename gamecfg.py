@@ -28,100 +28,19 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 BUNDLED = re.search(r'\.app/Contents/Resources/scripts$', HERE) is not None
 BUNDLED_BASE = '~/Games/Game Library'
 
-DEFAULTS = {
-    'version': 1,
-    'base': '',
-    'wrapper': '',
-    'prefix': '',
-    'steamDir': '',
-    'windowsUser': '',
-    'epicGames': 'Games',
-    'dirs': {'logs': 'logs', 'backup': 'backup', 'perf': 'perf', 'snapshots': 'snapshots',
-             'profiles': 'profiles', 'epic': 'epic', 'tools': 'tools', 'downloads': 'downloads',
-             'cache': 'cache', 'saves': 'saves', 'engines': 'engines'},
-    'defaultGame': '',
-    'hiddenAppIDs': [],
-    'library': {'name': 'Game Library', 'bundleID': 'local.gamelibrary', 'folder': '~/Applications'},
-    'launchers': [],
-    'wine': {
-        'wrapperName': 'Windows Games.app',
-        'templateRepo': 'Sikarugir-App/Template',
-        'templateTag': 'v1.0',
-        'templatePrefix': 'Template-',
-        'engineURL': 'https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_6.tar.xz',
-        'engineSHA256': '9da7ee0cbf386522f3a9906943726d9c3c125dbbd9ab120e3cde80e88d6091b2',
-        'steamSetupURL': 'https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe',
-    },
-    'project': {
-        'repo': 'kabir-joshi/mac-game-library',
-        'branch': 'main',
-        'dmgPrefix': 'Game-Library-',
-    },
-    'compat': {
-        'antiCheatURL': 'https://raw.githubusercontent.com/AreWeAntiCheatYet/AreWeAntiCheatYet/HEAD/games.json',
-        'antiCheatInfo': 'https://areweanticheatyet.com',
-        'harmlessAntiCheats': ['VAC'],
-        'cacheHours': 24,
-    },
-    'steamStore': {
-        'searchURL': 'https://store.steampowered.com/api/storesearch/',
-        'detailsURL': 'https://store.steampowered.com/api/appdetails',
-        'country': 'US',
-    },
-    'smart': {
-        'hotChipC': 95,
-        'hotMinutes': 5,
-        'coolMarginC': 8,
-        'minSessionMinutes': 10,
-        'capSteps': [30, 60, 90, 120],
-        'tuneHoldShare': 0.9,
-        'saveSkip': ['Logs', 'Log', 'Cache', 'Caches', 'Temp', 'CrashReport', 'CrashReports', 'Crashes',
-                     'Intermediate', 'ShaderCache', 'webcache', 'GPUCache', '*.log', '*.upipelinecache', '*.tmp'],
-        'saveMaxMB': 4096,
-    },
-    'battery': {
-        'capEnabled': False,
-    },
-    'runs': {
-        'quickExitSeconds': 60,
-        'worksMinutes': 3,
-    },
-    'icloud': {
-        'enabled': False,
-        'folder': '~/Library/Mobile Documents/com~apple~CloudDocs/Game Library Saves',
-    },
-    'rescue': {
-        'enabled': True,
-        'hangSeconds': 90,
-        'cpuSecondsMax': 1.0,
-        'healthyCpuSeconds': 30,
-        'watchSeconds': 300,
-        'maxTries': 2,
-        'ladder': [
-            {'label': 'ray tracing and MetalFX off', 'set': {'dxr': 'false', 'metalfx': 'false'}},
-            {'label': 'Metal 3 instead of automatic', 'set': {'metal4': 'off'}},
-        ],
-    },
-    'engineTrial': {
-        'repo': 'Sikarugir-App/Engines',
-        'prefix': 'WS12WineSikarugir',
-        'minFreeGB': 3,
-        'minSessions': 2,
-    },
-    'runtimes': [
-        {'id': 'vcrun-x64', 'name': 'Visual C++ 2015-2022 (64-bit)', 'url': 'https://aka.ms/vs/17/release/vc_redist.x64.exe',
-         'args': ['/install', '/quiet', '/norestart'], 'repairArgs': ['/repair', '/quiet', '/norestart'], 'dir': 'system32', 'dlls': ['msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'],
-         'signer': 'Microsoft Corporation', 'hosts': ['aka.ms', 'download.visualstudio.microsoft.com', 'download.microsoft.com']},
-        {'id': 'vcrun-x86', 'name': 'Visual C++ 2015-2022 (32-bit)', 'url': 'https://aka.ms/vs/17/release/vc_redist.x86.exe',
-         'args': ['/install', '/quiet', '/norestart'], 'repairArgs': ['/repair', '/quiet', '/norestart'], 'dir': 'syswow64', 'dlls': ['msvcp140.dll', 'vcruntime140.dll'],
-         'signer': 'Microsoft Corporation', 'hosts': ['aka.ms', 'download.visualstudio.microsoft.com', 'download.microsoft.com']},
-    ],
-    'legendary': {
-        'version': '0.21.1',
-        'url': 'https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_macOS_arm64',
-        'sha256': 'd87978321dba9cb731fab40c72f0a30bed55baca8b5341ab21024c5733cd837e',
-    },
-}
+def load_defaults():
+    path = os.path.join(HERE, 'defaults.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        sys.exit(f'gamecfg: {path}: {e}')
+    if not isinstance(d, dict):
+        sys.exit(f'gamecfg: {path}: not a JSON object')
+    return d
+
+
+DEFAULTS = load_defaults()
 GAME_ID = re.compile(r'\d+|epic-[A-Za-z0-9_.-]{1,80}')
 
 

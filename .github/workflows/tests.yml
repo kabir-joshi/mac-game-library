@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the tests
+        run: /usr/bin/python3 -B -m unittest discover -s tests -t tests -v
+
+      - name: Check shell syntax
+        run: |
+          zsh -n steam.sh
+          zsh -n steamlib.sh
+          zsh -n setup.sh
+
+      - name: Build the app and DMG
+        run: zsh library-src/make-dmg.sh "$RUNNER_TEMP/out"

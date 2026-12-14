@@ -19,3 +19,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Third-party software
+--------------------
+
+The license above covers only Game Library's own code. Game Library downloads
+and uses software that it doesn't include and that is under other terms:
+
+- Wine: GNU LGPL 2.1 or later.
+- Sikarugir wrapper and engines: their own terms; not every part is open source.
+- Apple D3DMetal (Game Porting Toolkit): Apple's proprietary license.
+- Legendary: GNU GPL 3.0, run as a separate program.
+- Steam, Epic Games services and games: their owners' terms.
+
+Game screenshots, cover art and logos in the documentation belong to their
+publishers and are shown only to illustrate the software.

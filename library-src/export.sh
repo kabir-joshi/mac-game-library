@@ -9,11 +9,13 @@ if [[ -e $DEST && -n "$(ls -A "$DEST" | grep -v '^\.git$')" ]]; then
   print -r -- "export.sh: $DEST is not empty; give an empty or new folder" >&2; exit 2
 fi
 mkdir -p "$DEST/library-src" "$DEST/profiles"
-cp "$ROOT"/{gamecfg,gamescan,profilectl,epicctl,perfrec,snapctl,wrapperctl,sessionctl,savectl,libraryctl,reportctl,updatectl,runtimectl,enginectl,rescuectl,diskctl,launcherctl}.py "$ROOT"/{steam,setup}.sh "$ROOT/VERSION" "$DEST/"
+cp "$ROOT"/{gamecfg,gamescan,profilectl,epicctl,perfrec,snapctl,wrapperctl,sessionctl,savectl,libraryctl,reportctl,updatectl,runtimectl,enginectl,rescuectl,diskctl,launcherctl,winproc}.py "$ROOT"/{steam,steamlib,setup}.sh "$ROOT"/{defaults,engines}.json "$ROOT/VERSION" "$DEST/"
 cp "$HERE"/*.swift "$HERE"/build.sh "$HERE"/export.sh "$HERE"/make-dmg.sh "$DEST/library-src/"
 mkdir -p "$DEST/library-src/release"
 cp "$HERE"/release/* "$DEST/library-src/release/"
-cp "$HERE/release/README.md" "$HERE/release/LICENSE" "$HERE/release/config.example.json" "$DEST/"
+cp "$HERE/release/README.md" "$HERE/release/LICENSE" "$HERE/release/CONTRIBUTING.md" "$HERE/release/config.example.json" "$DEST/"
+mkdir -p "$DEST/tests"
+cp "$ROOT"/tests/*.py "$DEST/tests/"
 cp "$HERE/release/gitignore" "$DEST/.gitignore"
 /usr/bin/python3 -I - "$ROOT/profiles" "$DEST/profiles" <<'PY'
 import json, os, re, sys

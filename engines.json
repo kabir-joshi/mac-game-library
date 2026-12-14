@@ -1,0 +1,104 @@
+{
+  "default": "WS12WineSikarugir10.0_6",
+  "engines": [
+    {
+      "name": "WS12WineSikarugir11.0_1",
+      "file": "WS12WineSikarugir11.0_1.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir11.0_1.tar.xz",
+      "size": 167322744,
+      "sha256": "67e29fb3d74f363af39c69ba11f9b13a79812c5db07cf4748672658e4a200a0e",
+      "published": "2026-10-01T01:30:42Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir11.0",
+      "file": "WS12WineSikarugir11.0.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir11.0.tar.xz",
+      "size": 167224628,
+      "sha256": "dcb3de3acab2eaf37591768dc7f6f6c20fa8e6b69c88ddd61e63798c02befcf9",
+      "published": "2026-09-25T15:18:29Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_8",
+      "file": "WS12WineSikarugir10.0_8.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_8.tar.xz",
+      "size": 166321980,
+      "sha256": "2a6bcf2a3bf13cddf825599b6bc1e3659cbf71e1282c6d77141a92f6ac8d4c68",
+      "published": "2026-10-01T23:09:58Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_7",
+      "file": "WS12WineSikarugir10.0_7.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_7.tar.xz",
+      "size": 166324844,
+      "sha256": "7a51686a35c99424602bffa64d153b54a1d156398653422bce8c35f396023985",
+      "published": "2026-10-01T04:43:40Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_6",
+      "file": "WS12WineSikarugir10.0_6.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_6.tar.xz",
+      "size": 166304096,
+      "sha256": "9da7ee0cbf386522f3a9906943726d9c3c125dbbd9ab120e3cde80e88d6091b2",
+      "published": "2026-04-10T22:44:37Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_5",
+      "file": "WS12WineSikarugir10.0_5.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_5.tar.xz",
+      "size": 166290384,
+      "sha256": "bc457b278e7d16e13208f74bd2ce263143cf1a7aa95142a6ccdd10179252f00b",
+      "published": "2026-04-07T11:53:10Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_4",
+      "file": "WS12WineSikarugir10.0_4.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_4.tar.xz",
+      "size": 166270916,
+      "sha256": "1a8036e5dfc6cd55c5bdbeae5f57cea0bc754f6a91924a269e6f8f7d5d695f60",
+      "published": "2026-02-17T21:28:57Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_3",
+      "file": "WS12WineSikarugir10.0_3.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_3.tar.xz",
+      "size": 166273852,
+      "sha256": "c6a6d9ca1a697af5e91858c81e267e87cc90097873feabce603e2e64f42fadde",
+      "published": "2026-01-04T04:50:54Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_2",
+      "file": "WS12WineSikarugir10.0_2.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_2.tar.xz",
+      "size": 166278716,
+      "sha256": "158943210bb45d5de6eefc407ce26ead0af86f8a101c15f872895f9410ddfb37",
+      "published": "2025-11-16T02:36:29Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0_1",
+      "file": "WS12WineSikarugir10.0_1.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_1.tar.xz",
+      "size": 166258252,
+      "sha256": "5821350f78a0eff8fdde17eeec10a0ffa5691e821902561cab28a5727864ee93",
+      "published": "2025-08-29T01:53:05Z",
+      "release": "v1.0"
+    },
+    {
+      "name": "WS12WineSikarugir10.0",
+      "file": "WS12WineSikarugir10.0.tar.xz",
+      "url": "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0.tar.xz",
+      "size": 166253956,
+      "sha256": "621f5cfb09dc66f5412610242a6cc6f5cd156d8a5b073ff29b6efcafec2f0cc4",
+      "published": "2025-08-24T01:52:41Z",
+      "release": "v1.0"
+    }
+  ]
+}

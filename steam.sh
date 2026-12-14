@@ -14,6 +14,7 @@ LOG="$CFG_LOGS/launcher.log"
 PROFILECTL="$HERE/profilectl.py"
 SNAPCTL="$HERE/snapctl.py"
 ENVFILE="$CFG_LOGS/.steam-env"
+source "$HERE/steamlib.sh"
 if [[ -z $W || -z $WEXE || ! -d $W ]]; then
   print -r -- "steam.sh: no Wine wrapper: ${(j:; :)CFG_PROBLEMS} (config: $CFG_CONFIG)" >&2; exit 2
 fi
@@ -74,24 +75,12 @@ set_wrapper_mode() {
 env_lines() { local v; for v in $ENV_VARS; do print -r -- "$v=${(P)v}"; done; }
 envfile_text() { [[ -f $ENVFILE ]] && print -r -- "$(<$ENVFILE)"; }
 
-push_env() {
-  local v old=()
-  [[ -f $ENVFILE ]] && old=(${${(f)"$(<$ENVFILE)"}%%=*})
-  for v in ${old:|ENV_VARS}; do launchctl unsetenv $v; done
-  for v in $ENV_VARS; do
-    if [[ -n "${(P)v}" ]]; then launchctl setenv $v "${(P)v}"; else launchctl unsetenv $v; fi
-  done
-}
-
-steam_running() { pgrep -f 'Steam\\steam.exe' >/dev/null; }
+steam_running() { ours_running 'Steam\\steam.exe'; }
 wrapper_running() { pgrep -f "$WEXE" >/dev/null; }
 STAMP="$CFG_LOGS/.steam-via-wrapper.pid"
-steam_pid() { pgrep -f 'Steam\\steam.exe' | head -1; }
-steam_is_ours() { [[ -f "$STAMP" && -n "$(steam_pid)" && "$(steam_pid)" == "$(<"$STAMP")" ]] && wrapper_running && pgrep -f steamwebhelper >/dev/null; }
-any_game_running() {
-  local procs=$(ps -axww -o command=)
-  [[ "$procs" == *'steamapps\common\'* || "$procs" == *'steamapps/common/'* ]]
-}
+steam_pid() { ours_matching 'Steam\\steam.exe' | head -1; }
+steam_is_ours() { [[ -f "$STAMP" && -n "$(steam_pid)" && "$(steam_pid)" == "$(<"$STAMP")" ]] && wrapper_running && ours_running steamwebhelper; }
+any_game_running() { ours_running 'steamapps[\\/]common[\\/]'; }
 
 PREFIX=$CFG_PREFIX
 INSTALLING="$CFG_LOGS/.installing"
@@ -110,8 +99,7 @@ other_programs() {
     cand[$pid]=$name
   done
   if (( $#cand )); then
-    for pid in ${(f)"$(lsof -a -p ${(j:,:)${(k)cand}} -d txt -Fpn 2>/dev/null |
-        awk -v w="n$WINEDIR/" '/^p/ {p = substr($0, 2)} /^n/ && index($0, w) == 1 {print p}' | sort -u)"}; do
+    for pid in ${(f)"$(pids_in_wine ${(k)cand})"}; do
       [[ -n ${cand[$pid]} ]] && print -r -- "${cand[$pid]}"
     done | sort -u
   fi
@@ -121,14 +109,12 @@ our_windows_pids() {
   local pid cmd
   local -a cand
   ps -axww -o pid=,command= | while read -r pid cmd; do [[ $cmd == [A-Za-z]:[\\/]* ]] && cand+=($pid); done
-  (( $#cand )) || return 0
-  lsof -a -p ${(j:,:)cand} -d txt -Fpn 2>/dev/null |
-    awk -v w="n$WINEDIR/" '/^p/ {p = substr($0, 2)} /^n/ && index($0, w) == 1 {print p}' | sort -u
+  pids_in_wine $cand
 }
 others_text() { local n=$#; print -r -- "${(j:, :)@} $( (( n > 1 )) && print are || print is) open in this Wine"; }
 EPIC_DIR='C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64'
 EPIC_EXE="$CFG_DRIVE_C/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe"
-epic_running() { pgrep -f 'Binaries.Win64.EpicGamesLauncher\.exe' >/dev/null; }
+epic_running() { ours_running 'Binaries.Win64.EpicGamesLauncher\.exe'; }
 
 EPICCTL="$HERE/epicctl.py"
 EPIC_ID_RE='^epic-[A-Za-z0-9_.-]{1,80}$'
@@ -222,6 +208,7 @@ ensure_steam() {
   sleep 5
   steam_pid > "$STAMP"
   env_lines > "$ENVFILE"
+  clear_env
   print "$(ts) Steam up via wrapper on $(wrapper_mode), pid $(<"$STAMP"), env: ${$(env_lines)//$'\n'/ }"
 }
 
@@ -330,6 +317,7 @@ play_epic() {
   rmdir "$LOCK" 2>/dev/null
   for i in {1..90}; do path_running "$gfrag" && break; sleep 2; done
   sleep 3; rm -f "$EBAT" "$EGBAT"
+  clear_env
   if ! path_running "$gfrag"; then
     print "$(ts) game did not start within 3 min"; record_run $APPID 0 --no-start; return
   fi
@@ -403,9 +391,10 @@ case "$1" in
       done
       if wrapper_running || steam_running || (( $#left )); then
         (( $#left )) && kill -9 $left 2>/dev/null
-        pkill -9 -f "$WEXE"; pkill -9 -f 'Steam\\steam.exe'
+        pkill -9 -f "$WEXE"; kill_ours 9 'Steam\\steam.exe'
         print "$(ts) kill: forced the remaining wrapper processes (${#left} Windows programs)"
       fi
+      clear_env
       print "$(ts) kill requested: all wrapper processes stopped"
     } >>"$LOG" 2>&1 ;;
   debug)     exec "$WEXE" debug ;;
@@ -578,6 +567,7 @@ case "$1" in
     fi
     load_env default
     push_env
+    ( for i in {1..60}; do steam_running && break; sleep 2; done; sleep 5; clear_env ) >/dev/null 2>&1 &!
     exec open "$W" ;;
   *)
     print -r -- "steam.sh: unknown command \"$1\"" >&2

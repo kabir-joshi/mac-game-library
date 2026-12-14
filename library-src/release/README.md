@@ -6,6 +6,14 @@ It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads 
 
 The hard part, running Windows games at all, is Wine's and Apple's work (see [Credits](#credits)). Game Library is the part around it: setup, per-game fixes, launching, and telling you what will and won't run. All of its source is here, and releases after 1.6.0 are built from this repository by GitHub Actions, not on someone's Mac.
 
+## What it focuses on
+
+1. **Setup with almost no effort.** One Set Up button gets Wine, D3DMetal and Steam; every download is checked against a pinned SHA-256 before it's used.
+2. **Being honest before you download.** Games carry Works / Won't Run / Not Checked labels from your own runs and the public anti-cheat list, and kernel anti-cheat is flagged before you spend 80 GB on it.
+3. **Experimenting safely.** Every change to Windows is preceded by an APFS snapshot (a copy-on-write clone, so it costs almost no space), and newer Wine engines can be tried and rolled back.
+
+Everything else (the overlay, per-game graphics settings, session history) is there to support those three.
+
 ![F1 23 running on an M5 MacBook Pro at 61 fps, with the performance overlay](docs/images/ingame-f1-23.jpg)
 
 *F1 23 at Silverstone on a 14" M5 MacBook Pro, with Game Library's performance overlay (top right).*
@@ -17,6 +25,8 @@ The hard part, running Windows games at all, is Wine's and Apple's work (see [Cr
 </p>
 
 *F1 Manager 2024 (Epic Games Store), with mods, at Monaco.*
+
+<sub>Game screenshots, cover art and logos belong to their publishers (EA, Codemasters, Frontier, Cyanide and others) and are shown only to illustrate the app. Game Library isn't affiliated with or endorsed by any of them, by Valve or by Epic Games.</sub>
 
 ![Game Library home](docs/images/home.png)
 
@@ -37,7 +47,7 @@ The hard part, running Windows games at all, is Wine's and Apple's work (see [Cr
 - **Thermal guard**: if a session ran hot for a while, the next launch lowers the frame rate cap one step; once a session stays cool, it goes back to your cap. It only changes the cap and says so in the launcher log.
 - **Auto-tune** (off by default): tries each sensible cap over a few real sessions and keeps the highest one your Mac holds without running hot.
 - **Battery cap** (off by default): a lower frame rate cap for when a game starts on battery. Turn on **Library → Battery Frame Rate Cap**, then pick the cap in each game's settings (Smart features). While it's off, starting on battery changes nothing. The overlay shows battery left and time remaining, and Play Sessions shows how much battery an hour each game uses.
-- **Wine engine trials** (**Library → Wine Engine**): try a newer Sikarugir engine without risk. Windows is snapshotted first, the download is checked against its published checksum, and your old engine is kept. Play as usual and the window compares fps, 5% lows and temperatures per game at the same frame rate cap; then keep it or switch back (optionally restoring Windows from the snapshot).
+- **Wine engine trials** (**Library → Wine Engine**): try a newer Sikarugir engine without risk. The engines offered are listed with their SHA-256 in [`engines.json`](engines.json), so a file that changes upstream is refused. Windows is snapshotted first and your old engine is kept. Play as usual and the window compares fps, 5% lows and temperatures per game at the same frame rate cap; then keep it or switch back (optionally restoring Windows from the snapshot).
 - **Windows runtimes** (each game's settings): checks the DLLs a game imports against what Windows in Wine has, installs Microsoft's Visual C++ runtimes (downloaded from microsoft.com, signing certificate checked) and runs the runtime installers that came with the game, silently. Handy for Epic games, which don't install their own prerequisites.
 - **Fix hangs automatically** (each game's settings, on by default): if a game starts but sits idle for 90 seconds, Game Library closes it, turns off ray tracing and MetalFX (then tries Metal 3), saves the change to that game's profile after taking a snapshot, and starts it again, at most twice. Snapshots can undo it.
 - **Undo Last Change** (each game's settings): puts a game's settings back to how they were before the last change, and says what it will change first. Pressing it twice redoes the change.
@@ -55,7 +65,7 @@ The hard part, running Windows games at all, is Wine's and Apple's work (see [Cr
 - **Shared profiles**: game settings and fixes in this repository's `profiles/` folder can be applied to your copy with **Use Shared Profile**.
 - **Controller test** (**Library → Controller Test**): shows whether macOS sees your controller and its live input.
 - **Menu bar menu** with your recent games and Quit Steam and Games. Hide it in **Library → Show in Menu Bar**.
-- **Updates**: checks this repository's releases once a day; the DMG app can download, verify and install the new version itself. It also tells you when Sikarugir publishes a newer Wine engine, but doesn't install it, because newer engines can break games.
+- **Updates**: checks this repository's releases once a day; the DMG app can download, verify and install the new version itself. It also tells you when Sikarugir publishes a newer Wine engine, but doesn't install it, because newer engines can break games; it becomes available to try once it's pinned in `engines.json` (`python3 enginectl.py upstream` lists new ones with their hashes).
 - **Report a Problem** (Help menu): makes a report with your settings and recent logs, with your name, Mac name, account names, IDs and sign-in tokens taken out, and opens a new GitHub issue for you to paste it into.
 - **Desktop launchers** for single games.
 
@@ -108,6 +118,10 @@ cd mac-game-library
 zsh library-src/make-dmg.sh
 ```
 
+Run the tests with `python3 -m unittest discover -s tests -t tests`. They use a throwaway config and folder, never your real setup, and CI runs them on every push and pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+Built-in settings live in `defaults.json`; your own overrides go in the config file below.
+
 The first run writes `~/.config/gamelibrary/config.json` with what it found. Edit it to change names, folders, the bundle ID or Desktop launchers; `config.example.json` shows the fields, and `python3 gamecfg.py show` prints the resolved values and any problems.
 
 ## Command line
@@ -144,4 +158,11 @@ Game Library is a launcher. Running Windows games on a Mac at all is the work of
 
 ## License
 
-MIT, see `LICENSE`. Legendary is GPL-3.0 and is downloaded and run as a separate program, not included here. Wine, Sikarugir, D3DMetal (Apple), Steam and games have their own licenses; Game Library downloads them from their publishers and doesn't redistribute them.
+Game Library's own code is MIT, see `LICENSE`. That license covers only the code in this repository. Game Library depends on software it doesn't include and whose licenses differ:
+
+- **Wine** is LGPL-2.1. **Legendary** is GPL-3.0 and runs as a separate program.
+- **Sikarugir's** wrapper and engines are downloaded from Sikarugir's releases. Not every part of the wrapper is open source; its own terms apply.
+- **D3DMetal** is Apple's proprietary software from the Game Porting Toolkit and is covered by Apple's license, not by this one. It reaches your Mac inside Sikarugir's wrapper.
+- **Steam**, the **Epic Games** services and every **game** are their owners' software and trademarks.
+
+Game Library downloads these from their publishers when you set it up and doesn't redistribute any of them.

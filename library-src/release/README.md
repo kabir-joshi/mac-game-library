@@ -4,6 +4,20 @@ A free, native macOS front end for playing Windows games from Steam and the Epic
 
 It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads Wine (with D3DMetal) from Sikarugir and Steam from Valve; you bring your own legitimately bought games. Game Library launches them with per-game settings and fixes.
 
+The hard part, running Windows games at all, is Wine's and Apple's work (see [Credits](#credits)). Game Library is the part around it: setup, per-game fixes, launching, and telling you what will and won't run. All of its source is here, and releases after 1.6.0 are built from this repository by GitHub Actions, not on someone's Mac.
+
+![F1 23 running on an M5 MacBook Pro at 61 fps, with the performance overlay](docs/images/ingame-f1-23.jpg)
+
+*F1 23 at Silverstone on a 14" M5 MacBook Pro, with Game Library's performance overlay (top right).*
+
+<p>
+  <img src="docs/images/f1m24-monaco.jpg" alt="F1 Manager 2024, Monaco" width="32%">
+  <img src="docs/images/f1m24-onboard.jpg" alt="F1 Manager 2024 onboard in qualifying" width="32%">
+  <img src="docs/images/f1m24-map.jpg" alt="F1 Manager 2024 3D track map at 60 fps" width="32%">
+</p>
+
+*F1 Manager 2024 (Epic Games Store), with mods, at Monaco.*
+
 ![Game Library home](docs/images/home.png)
 
 <p>
@@ -69,12 +83,30 @@ Everything lives in `~/Games/Game Library`.
 
 Needs an Apple Silicon Mac with macOS 14 or later and about 3 GB free (plus your games).
 
+### Check a download
+
+Releases after 1.6.0 are built by the [Release workflow](.github/workflows/release.yml) from the tagged commit, and GitHub signs a record of which commit and workflow made each DMG. With the [GitHub CLI](https://cli.github.com):
+
+```
+gh attestation verify Game-Library-<version>.dmg -R kabir-joshi/mac-game-library
+```
+
+It passes only if that exact file came out of this repository's build. Each release also lists the DMG's SHA-256 in `SHA256SUMS.txt`.
+
 ## Build from source
 
 1. `xcode-select --install`
 2. Put the code where you want your games folder to be, for example `~/Games/GameLibrary`, and run `zsh setup.sh`. It downloads Legendary (checksum verified) and builds `Game Library.app` into `~/Applications`.
 3. Open Game Library and click **Set Up**, or put your own Sikarugir wrapper `.app` (with D3DMetal) in the folder.
-4. `zsh library-src/make-dmg.sh` builds the DMG.
+4. `zsh library-src/make-dmg.sh` builds the DMG, the same command the release workflow runs.
+
+To build only the DMG without setting anything up, a clone and the developer tools are enough:
+
+```
+git clone https://github.com/kabir-joshi/mac-game-library.git
+cd mac-game-library
+zsh library-src/make-dmg.sh
+```
 
 The first run writes `~/.config/gamelibrary/config.json` with what it found. Edit it to change names, folders, the bundle ID or Desktop launchers; `config.example.json` shows the fields, and `python3 gamecfg.py show` prints the resolved values and any problems.
 

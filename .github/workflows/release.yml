@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches VERSION
+        if: github.ref_type == 'tag'
+        run: |
+          v="$(cat VERSION)"
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match VERSION $v"
+            exit 1
+          fi
+
+      - name: Show the toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swiftc --version
+
+      - name: Build the DMG
+        run: zsh library-src/make-dmg.sh "$RUNNER_TEMP/out"
+
+      - name: Write checksums
+        run: |
+          cd "$RUNNER_TEMP/out"
+          shasum -a 256 *.dmg | tee SHA256SUMS.txt
+
+      - name: Attest where the DMG came from
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ runner.temp }}/out/*.dmg
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: |
+            ${{ runner.temp }}/out/*.dmg
+            ${{ runner.temp }}/out/SHA256SUMS.txt
+
+      - name: Create a draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/out/*.dmg "$RUNNER_TEMP/out/SHA256SUMS.txt" \
+            --draft --verify-tag --title "Game Library ${GITHUB_REF_NAME#v}" \
+            --notes "Built by GitHub Actions from commit $GITHUB_SHA. Check it with: gh attestation verify <dmg> -R $GITHUB_REPOSITORY"

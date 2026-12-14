@@ -1,5 +1,7 @@
 # Game Library
 
+> **1.7.0 is the final update.** Game Library is no longer actively developed. Releases stay available and keep working, and the code stays here under the MIT license, so you're welcome to fork it. Issues and pull requests may not get an answer. New Sikarugir engines won't be added to `engines.json` from here on; `python3 enginectl.py upstream` lists them with their checksums if you want to pin one yourself.
+
 A free, native macOS front end for playing Windows games from Steam and the Epic Games Store on Apple Silicon, through a Wine wrapper with Apple's D3DMetal.
 
 It doesn't ship Wine, D3DMetal, Steam or any game. On first launch it downloads Wine (with D3DMetal) from Sikarugir and Steam from Valve; you bring your own legitimately bought games. Game Library launches them with per-game settings and fixes.
